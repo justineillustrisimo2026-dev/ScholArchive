@@ -439,148 +439,185 @@ if ($pending) {
         body {
             font-family: var(--font);
             color: var(--text-dark);
-            background: var(--lavender);
             -webkit-font-smoothing: antialiased;
+            background: #02030f;
         }
 
+        /* ---------- Dark page with a blue glow along the top ---------- */
         .page {
             position: relative;
             min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(1rem, 4vh, 3rem) clamp(1rem, 4vw, 4rem);
             overflow: hidden;
-            background: linear-gradient(160deg, #2208c4 0%, #0f1fb4 50%, #06168f 100%);
-        }
-        /* thin light bar across the very top */
-        .page::before {
-            content: "";
-            position: absolute; top: 0; left: 0; right: 0; height: 4px; z-index: 4;
-            background: linear-gradient(90deg, #a5b4fc, #c7d2fe 60%, #818cf8);
-        }
-
-        .stripe { display: none; }
-
-        .hero {
-            position: absolute;
-            inset: 0;
-            clip-path: url(#arc);
             background:
-                linear-gradient(100deg, rgba(48, 34, 168, 0.80) 0%, rgba(46, 34, 160, 0.74) 55%, rgba(42, 32, 150, 0.70) 100%),
-                url('assets/backgroundpic.png') center / cover no-repeat;
+                radial-gradient(ellipse 38% 22% at 72% 0%, rgba(99, 102, 241, 0.95) 0%, rgba(35, 0, 255, 0.55) 45%, transparent 100%),
+                radial-gradient(ellipse 60% 30% at 55% 0%, rgba(26, 1, 182, 0.65) 0%, transparent 100%),
+                radial-gradient(ellipse 25% 45% at 100% 20%, rgba(26, 1, 182, 0.45) 0%, transparent 100%),
+                radial-gradient(ellipse 40% 12% at 60% 100%, rgba(26, 1, 182, 0.30) 0%, transparent 100%),
+                #02030f;
+        }
+
+        /* ---------- Big white rounded shell ---------- */
+        .shell {
+            position: relative;
             z-index: 1;
+            width: 100%;
+            max-width: 1240px;
+            min-height: min(820px, calc(100vh - 8vh));
+            display: grid;
+            grid-template-columns: 1fr 1.1fr;
+            gap: 0;
+            padding: 14px;
+            background: #fff;
+            border-radius: 24px;
+            box-shadow: 0 40px 90px -30px rgba(35, 0, 255, 0.45);
+        }
+
+        /* ---------- Left: rounded brand panel ---------- */
+        .hero {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            color: #fff;
+            padding: clamp(2rem, 4vw, 3.4rem);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background:
+                linear-gradient(160deg, rgba(48, 34, 168, 0.86) 0%, rgba(22, 24, 170, 0.80) 55%, rgba(6, 22, 143, 0.88) 100%),
+                url('assets/backgroundpic.png') center / cover no-repeat,
+                #1a01b6;
         }
 
         .dots {
             position: absolute;
+            top: 22px;
+            left: 22px;
+            width: 170px;
+            height: 120px;
             pointer-events: none;
-            background-image: radial-gradient(
-                circle,
-                currentColor 1.5px,
-                transparent 1.6px
-            );
+            color: rgba(255, 255, 255, 0.25);
+            background-image: radial-gradient(circle, currentColor 1.5px, transparent 1.6px);
             background-size: 22px 22px;
         }
 
-        .dots-tl {
-            top: 24px;
-            left: 24px;
-            width: 210px;
-            height: 170px;
-            color: rgba(255,255,255,.28);
-            z-index: 2;
-        }
-
-        .dots-br {
-            bottom: 24px;
-            right: 24px;
-            width: 260px;
-            height: 190px;
-            color: rgba(165,180,252,.35);
-            z-index: 1;
-        }
-
-        .stage {
+        .hero > *:not(.dots) {
             position: relative;
-            z-index: 3;
-            min-height: 100vh;
-            display: grid;
-            grid-template-columns: 1fr 600px;
-            align-items: center;
-            gap: 2rem;
-            padding: 1.5rem clamp(2rem, 6vw, 8rem);
-        }
-
-        .left-text {
-            color: #fff;
-            min-width: 0;
+            z-index: 1;
         }
 
         .top-brand {
             display: flex;
             align-items: center;
-            gap: 1.1rem;
+            gap: 1rem;
         }
 
         .top-brand img {
-            width: 86px;
-            height: 86px;
+            width: 72px;
+            height: 72px;
             border-radius: 50%;
             background: #fff;
             padding: 2px;
             object-fit: contain;
+            flex-shrink: 0;
         }
 
         .top-brand .name {
-            font-size: 1.85rem;
+            font-size: 1.5rem;
             font-weight: 800;
             line-height: 1.1;
+            letter-spacing: 0.3px;
         }
 
         .top-brand .name small {
             display: block;
-            font-size: 1.05rem;
+            font-size: 0.9rem;
             font-weight: 500;
             letter-spacing: 3px;
             opacity: .85;
-            margin-top: 6px;
+            margin-top: 5px;
         }
 
         .brand-underline {
             width: 90px;
             height: 3px;
             border-radius: 2px;
-            margin: 2.2rem 0 2rem;
+            margin: 2rem 0 1.8rem;
             background: linear-gradient(90deg, #c026d3, #3b82f6);
         }
 
         .welcome-sub {
-            font-size: 1.5rem;
+            font-size: 1.3rem;
+            opacity: .95;
             margin-bottom: .2rem;
         }
 
         .main-title {
-            font-size: clamp(3rem, 5vw, 5rem);
+            font-size: clamp(2.8rem, 5vw, 4.4rem);
             font-weight: 800;
             line-height: 1.05;
             letter-spacing: -2px;
-            margin-bottom: 1.3rem;
+            margin-bottom: 1.2rem;
         }
-        .main-title .grad { color: var(--vivid); }
-        .description { font-size: 1.05rem; line-height: 1.65; max-width: 460px; color: rgba(255,255,255,.88); margin-bottom: 3rem; }
-        .features { display: grid; grid-template-columns: repeat(3, 1fr); width: min(100%, 780px); padding: 1.1rem 0.5rem; border: 1px solid rgba(255,255,255,.22); border-radius: 14px; background: rgba(255,255,255,.06); backdrop-filter: blur(6px); }
-        .feature { display: flex; align-items: center; gap: .85rem; padding: .25rem 1.1rem; }
-        .feature + .feature { border-left: 1px solid rgba(255,255,255,.18); }
-        .feature .ico { width: 52px; height: 52px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(99,102,241,.22); color: #8f93ff; }
-        .feature .ico svg { width: 26px; height: 26px; }
-        .feature strong { display: block; font-size: .92rem; font-weight: 700; color: #fff; margin-bottom: 3px; }
-        .feature span { display: block; font-size: .74rem; line-height: 1.45; color: rgba(255,255,255,.75); }
 
-        .auth-card {
-            background: #fff;
-            border-radius: 22px;
-            padding: 1.5rem 1.75rem;
-            box-shadow:
-                0 30px 60px -20px rgba(40,30,140,.30),
-                0 8px 24px rgba(15,23,42,.06);
+        .main-title .grad { color: #f03f3f; }
+
+        .description {
+            font-size: 1rem;
+            line-height: 1.65;
+            max-width: 440px;
+            color: rgba(255, 255, 255, .88);
+            margin-bottom: 2.2rem;
+        }
+
+        .features {
             width: 100%;
+            max-width: 460px;
+            border: 1px solid rgba(255, 255, 255, .22);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, .06);
+            backdrop-filter: blur(6px);
+        }
+
+        .feature {
+            display: flex;
+            align-items: center;
+            gap: .9rem;
+            padding: .9rem 1.1rem;
+        }
+
+        .feature + .feature { border-top: 1px solid rgba(255, 255, 255, .18); }
+
+        .feature .ico {
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(99, 102, 241, .28);
+            color: #b4b8ff;
+        }
+
+        .feature .ico svg { width: 22px; height: 22px; }
+        .feature strong { display: block; font-size: .9rem; font-weight: 700; color: #fff; margin-bottom: 2px; }
+        .feature span { display: block; font-size: .75rem; line-height: 1.45; color: rgba(255, 255, 255, .75); }
+
+        /* ---------- Right: form on white ---------- */
+        .auth {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(1.25rem, 3vw, 2.5rem);
+        }
+
+        .auth-inner {
+            width: 100%;
+            max-width: 560px;
         }
 
         .card-header {
@@ -606,9 +643,7 @@ if ($pending) {
             color: var(--navy);
         }
 
-        .card-header h3 .grad {
-            color: var(--primary);
-        }
+        .card-header h3 .grad { color: var(--primary); }
 
         .card-header p {
             color: var(--text-muted);
@@ -637,14 +672,9 @@ if ($pending) {
             gap: 8px;
         }
 
-        .section-title svg {
-            width: 17px;
-            height: 17px;
-        }
+        .section-title svg { width: 17px; height: 17px; }
 
-        .form-section {
-            margin-bottom: 1.2rem;
-        }
+        .form-section { margin-bottom: 1.2rem; }
 
         .form-row {
             display: grid;
@@ -665,9 +695,7 @@ if ($pending) {
             color: var(--text-dark);
         }
 
-        .span-2 {
-            grid-column: 1 / -1;
-        }
+        .span-2 { grid-column: 1 / -1; }
 
         .input {
             width: 100%;
@@ -682,9 +710,7 @@ if ($pending) {
             transition: .2s;
         }
 
-        .input::placeholder {
-            color: #a6aec4;
-        }
+        .input::placeholder { color: #a6aec4; }
 
         .input:focus {
             outline: none;
@@ -693,9 +719,7 @@ if ($pending) {
             background: #fff;
         }
 
-        select.input {
-            cursor: pointer;
-        }
+        select.input { cursor: pointer; }
 
         .login-badge {
             font-size: .6rem;
@@ -736,9 +760,7 @@ if ($pending) {
             font-weight: 600;
         }
 
-        .req-item.met svg {
-            color: var(--success);
-        }
+        .req-item.met svg { color: var(--success); }
 
         .verification-note {
             display: flex;
@@ -775,15 +797,17 @@ if ($pending) {
             justify-content: center;
             align-items: center;
             gap: 10px;
-            box-shadow: 0 8px 18px rgba(26,1,182,.30);
+            box-shadow: 0 8px 18px rgba(26, 1, 182, .30);
             transition: .2s;
         }
 
         .btn:hover {
             background: var(--vivid);
             transform: translateY(-1px);
-            box-shadow: 0 12px 22px rgba(35,0,255,.34);
+            box-shadow: 0 12px 22px rgba(35, 0, 255, .34);
         }
+
+        .btn:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; }
 
         .btn:disabled {
             opacity: .7;
@@ -805,91 +829,7 @@ if ($pending) {
             margin-left: 4px;
         }
 
-        .auth-foot a:hover {
-            text-decoration: underline;
-        }
-
-        @media (max-width: 1100px) {
-            .stage {
-                grid-template-columns: 1fr 540px;
-                padding: 1.5rem 2rem;
-            }
-
-            .features { grid-template-columns: 1fr; gap: .5rem; }
-            .feature + .feature { border-left: none; border-top: 1px solid rgba(255,255,255,.18); padding-top: .75rem; margin-top: .25rem; }
-        }
-
-        @media (max-width: 900px) {
-            .hero {
-                clip-path: none;
-            }
-
-            .dots-br {
-                display: none;
-            }
-
-            .stage {
-                grid-template-columns: 1fr;
-                max-width: 600px;
-                margin: 0 auto;
-                padding: 2rem 1.25rem;
-                gap: 2rem;
-            }
-
-            .left-text {
-                text-align: center;
-            }
-
-            .top-brand {
-                justify-content: center;
-                text-align: left;
-            }
-
-            .brand-underline {
-                margin-left: auto;
-                margin-right: auto;
-            }
-
-            .description {
-                margin: 0 auto;
-            }
-
-            .features { margin: 0 auto; text-align: left; }
-            .main-title {
-                font-size: 3rem;
-            }
-        }
-
-        @media (max-width: 480px) {
-            .stage {
-                padding: 1.5rem .9rem;
-            }
-
-            .auth-card {
-                padding: 1.3rem 1.1rem;
-            }
-
-            .form-row {
-                grid-template-columns: 1fr;
-            }
-
-            .span-2 {
-                grid-column: auto;
-            }
-
-            .top-brand img {
-                width: 65px;
-                height: 65px;
-            }
-
-            .top-brand .name {
-                font-size: 1.4rem;
-            }
-
-            .main-title {
-                font-size: 2.5rem;
-            }
-        }
+        .auth-foot a:hover { text-decoration: underline; }
 
         /* ---------- Email OTP verification ---------- */
         .alert-info {
@@ -923,9 +863,7 @@ if ($pending) {
             margin-bottom: 1.2rem;
         }
 
-        .otp-text strong {
-            color: var(--navy);
-        }
+        .otp-text strong { color: var(--navy); }
 
         .otp-input {
             height: 62px;
@@ -974,42 +912,80 @@ if ($pending) {
             cursor: pointer;
         }
 
-        .link-btn:hover:not(:disabled) {
-            text-decoration: underline;
-        }
+        .link-btn:hover:not(:disabled) { text-decoration: underline; }
 
         .link-btn:disabled {
             color: #a6aec4;
             cursor: not-allowed;
+        }
+
+        /* ---------- Tablet / mobile ---------- */
+        @media (max-width: 960px) {
+            .page { align-items: flex-start; }
+
+            .shell {
+                grid-template-columns: 1fr;
+                min-height: 0;
+                max-width: 600px;
+            }
+
+            .hero {
+                padding: 2rem 1.5rem;
+                text-align: center;
+                align-items: center;
+            }
+
+            .top-brand {
+                justify-content: center;
+                text-align: left;
+            }
+
+            .brand-underline {
+                margin-left: auto;
+                margin-right: auto;
+            }
+
+            .description {
+                margin-left: auto;
+                margin-right: auto;
+                margin-bottom: 1.6rem;
+            }
+
+            .features { text-align: left; }
+            .auth { padding: 2rem 1rem 1.5rem; }
+        }
+
+        @media (max-width: 480px) {
+            .features { display: none; }
+
+            .shell {
+                padding: 10px;
+                border-radius: 20px;
+            }
+
+            .form-row { grid-template-columns: 1fr; }
+            .span-2 { grid-column: auto; }
+
+            .top-brand img {
+                width: 60px;
+                height: 60px;
+            }
+
+            .top-brand .name { font-size: 1.3rem; }
+            .main-title { font-size: 2.5rem; }
         }
     </style>
 </head>
 
 <body>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-        <clipPath id="arc" clipPathUnits="objectBoundingBox">
-            <path d="M0,0 H0.67 C0.665,0.38 0.6,0.78 0.46,1 H0 Z"/>
-        </clipPath>
-
-        <clipPath id="arcStripe" clipPathUnits="objectBoundingBox">
-            <path d="M0,0 H0.79 C0.745,0.45 0.705,0.76 0.505,1 H0 Z"/>
-        </clipPath>
-    </defs>
-</svg>
-
 <div class="page">
+    <div class="shell">
 
-    <div class="stripe"></div>
-    <div class="hero"></div>
-    <div class="dots dots-tl"></div>
-    <div class="dots dots-br"></div>
+        <!-- LEFT: BRAND PANEL -->
+        <div class="hero">
+            <div class="dots"></div>
 
-    <div class="stage">
-
-        <!-- LEFT BRANDING SECTION -->
-         <div class="left-text">
             <div class="top-brand">
                 <img src="assets/logo1.png" alt="ACLC Logo">
                 <div class="name">ACLC<br>COLLEGE<small>OF MANDAUE</small></div>
@@ -1044,332 +1020,334 @@ if ($pending) {
             </div>
         </div>
 
-        <!-- REGISTRATION CARD -->
-        <div class="auth-card">
+        <!-- RIGHT: REGISTRATION / VERIFICATION -->
+        <div class="auth">
+            <div class="auth-inner">
 
-            <div class="card-header">
-                <img src="assets/logo1.png" alt="School Logo" class="school-logo">
-
-                <div>
-                    <?php if ($step === 'verify'): ?>
-                        <h3>Verify <span class="grad">Email</span></h3>
-                    <?php else: ?>
-                        <h3>Create <span class="grad">Account</span></h3>
-                    <?php endif; ?>
-                    <p><?= $step === 'verify' ? 'One last step to secure your account' : 'Register to access the repository' ?></p>
-                </div>
-            </div>
-
-            <?php if (!empty($notice)): ?>
-                <div class="alert alert-info" role="status">
-                    <?= e($notice) ?>
-                </div>
-            <?php endif; ?>
-
-            <?php if (!empty($error)): ?>
-                <div class="alert" role="alert">
-                    <?= e($error) ?>
-                </div>
-            <?php endif; ?>
-
-            <?php if ($step === 'form'): ?>
-
-            <form method="POST" action="" id="registerForm">
-                <input type="hidden" name="action" value="register">
-
-                <!-- STUDENT PROFILE -->
-                <div class="form-section">
-
-                    <div class="section-title">
-                        <svg viewBox="0 0 24 24" fill="none"
-                             stroke="currentColor" stroke-width="2">
-                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                            <circle cx="12" cy="7" r="4"/>
-                        </svg>
-
-                        1. Student Profile
-                    </div>
-
-                    <div class="form-row">
-
-                        <div class="field">
-                            <label for="firstName">First Name</label>
-
-                            <input
-                                type="text"
-                                class="input"
-                                id="firstName"
-                                name="firstName"
-                                placeholder="Juan"
-                                required
-                                value="<?= e($firstName) ?>"
-                            >
-                        </div>
-
-                        <div class="field">
-                            <label for="lastName">Last Name</label>
-
-                            <input
-                                type="text"
-                                class="input"
-                                id="lastName"
-                                name="lastName"
-                                placeholder="Dela Cruz"
-                                required
-                                value="<?= e($lastName) ?>"
-                            >
-                        </div>
-
-                        <div class="field span-2">
-                            <label for="studentId">Student ID No.</label>
-
-                            <input
-                                type="text"
-                                class="input"
-                                id="studentId"
-                                name="studentId"
-                                placeholder="C24-01-9197-MAN121"
-                                required
-                                value="<?= e($studentId) ?>"
-                            >
-                        </div>
-
-                        <div class="field span-2">
-                            <label for="email">
-                                Email Address
-                                <span class="login-badge">Sign-in</span>
-                            </label>
-
-                            <input
-                                type="email"
-                                class="input"
-                                id="email"
-                                name="email"
-                                placeholder="student@example.com"
-                                required
-                                value="<?= e($email) ?>"
-                            >
-                        </div>
-
-                        <div class="field">
-                            <label for="course">Course / Program</label>
-
-                            <select class="input" id="course" name="course" required>
-                                <option value="">Select course</option>
-
-                                <?php
-                                $courses = ['BSIT', 'BSCS', 'BSA', 'BSBA', 'BSHM'];
-
-                                foreach ($courses as $c):
-                                ?>
-                                    <option
-                                        value="<?= e($c) ?>"
-                                        <?= $course === $c ? 'selected' : '' ?>
-                                    >
-                                        <?= e($c) ?>
-                                    </option>
-                                <?php endforeach; ?>
-
-                            </select>
-                        </div>
-
-                        <div class="field">
-                            <label for="yearLevel">Year Level</label>
-
-                            <select class="input" id="yearLevel" name="yearLevel" required>
-                                <option value="">Select year level</option>
-
-                                <?php
-                                $years = [
-                                    '1st Year',
-                                    '2nd Year',
-                                    '3rd Year',
-                                    '4th Year'
-                                ];
-
-                                foreach ($years as $year):
-                                ?>
-                                    <option
-                                        value="<?= e($year) ?>"
-                                        <?= $yearLevel === $year ? 'selected' : '' ?>
-                                    >
-                                        <?= e($year) ?>
-                                    </option>
-                                <?php endforeach; ?>
-
-                            </select>
-                        </div>
-
-                    </div>
-                </div>
-
-                <!-- PASSWORD SECTION -->
-                <div class="form-section">
-
-                    <div class="section-title">
-                        <svg viewBox="0 0 24 24" fill="none"
-                             stroke="currentColor" stroke-width="2">
-                            <rect x="3" y="11" width="18" height="11" rx="2"/>
-                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                        </svg>
-
-                        2. Account Security
-                    </div>
-
-                    <div class="form-row">
-
-                        <div class="field">
-                            <label for="password">Password</label>
-
-                            <input
-                                type="password"
-                                class="input"
-                                id="password"
-                                name="password"
-                                placeholder="Create password"
-                                required
-                            >
-                        </div>
-
-                        <div class="field">
-                            <label for="confirmPassword">Confirm Password</label>
-
-                            <input
-                                type="password"
-                                class="input"
-                                id="confirmPassword"
-                                name="confirmPassword"
-                                placeholder="Confirm password"
-                                required
-                            >
-                        </div>
-
-                        <div class="span-2 password-reqs-container">
-
-                            <div class="req-item" id="req-length">
-                                ✓ 8+ characters
-                            </div>
-
-                            <div class="req-item" id="req-upper">
-                                ✓ 1 uppercase
-                            </div>
-
-                            <div class="req-item" id="req-lower">
-                                ✓ 1 lowercase
-                            </div>
-
-                            <div class="req-item" id="req-num-spec">
-                                ✓ 1 number & symbol
-                            </div>
-
-                        </div>
-
-                    </div>
-                </div>
-
-                <!-- AUTOMATIC VERIFICATION NOTICE -->
-                <div class="verification-note">
-
-                    <svg viewBox="0 0 24 24" fill="none"
-                         stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10"/>
-                        <path d="m8 12 3 3 5-6"/>
-                    </svg>
+                <div class="card-header">
+                    <img src="assets/logo1.png" alt="School Logo" class="school-logo">
 
                     <div>
-                        <strong>Student Verification</strong><br>
-                        Your information will be checked against the
-                        official ACLC student records. Make sure your
-                        name, Student ID, and course are correct.
+                        <?php if ($step === 'verify'): ?>
+                            <h3>Verify <span class="grad">Email</span></h3>
+                        <?php else: ?>
+                            <h3>Create <span class="grad">Account</span></h3>
+                        <?php endif; ?>
+                        <p><?= $step === 'verify' ? 'One last step to secure your account' : 'Register to access the repository' ?></p>
+                    </div>
+                </div>
+
+                <?php if (!empty($notice)): ?>
+                    <div class="alert alert-info" role="status">
+                        <?= e($notice) ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (!empty($error)): ?>
+                    <div class="alert" role="alert">
+                        <?= e($error) ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($step === 'form'): ?>
+
+                <form method="POST" action="" id="registerForm">
+                    <input type="hidden" name="action" value="register">
+
+                    <!-- STUDENT PROFILE -->
+                    <div class="form-section">
+
+                        <div class="section-title">
+                            <svg viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="2">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                <circle cx="12" cy="7" r="4"/>
+                            </svg>
+
+                            1. Student Profile
+                        </div>
+
+                        <div class="form-row">
+
+                            <div class="field">
+                                <label for="firstName">First Name</label>
+
+                                <input
+                                    type="text"
+                                    class="input"
+                                    id="firstName"
+                                    name="firstName"
+                                    placeholder="Juan"
+                                    required
+                                    value="<?= e($firstName) ?>"
+                                >
+                            </div>
+
+                            <div class="field">
+                                <label for="lastName">Last Name</label>
+
+                                <input
+                                    type="text"
+                                    class="input"
+                                    id="lastName"
+                                    name="lastName"
+                                    placeholder="Dela Cruz"
+                                    required
+                                    value="<?= e($lastName) ?>"
+                                >
+                            </div>
+
+                            <div class="field span-2">
+                                <label for="studentId">Student ID No.</label>
+
+                                <input
+                                    type="text"
+                                    class="input"
+                                    id="studentId"
+                                    name="studentId"
+                                    placeholder="C24-01-9197-MAN121"
+                                    required
+                                    value="<?= e($studentId) ?>"
+                                >
+                            </div>
+
+                            <div class="field span-2">
+                                <label for="email">
+                                    Email Address
+                                    <span class="login-badge">Sign-in</span>
+                                </label>
+
+                                <input
+                                    type="email"
+                                    class="input"
+                                    id="email"
+                                    name="email"
+                                    placeholder="student@example.com"
+                                    required
+                                    value="<?= e($email) ?>"
+                                >
+                            </div>
+
+                            <div class="field">
+                                <label for="course">Course / Program</label>
+
+                                <select class="input" id="course" name="course" required>
+                                    <option value="">Select course</option>
+
+                                    <?php
+                                    $courses = ['BSIT', 'BSCS', 'BSA', 'BSBA', 'BSHM'];
+
+                                    foreach ($courses as $c):
+                                    ?>
+                                        <option
+                                            value="<?= e($c) ?>"
+                                            <?= $course === $c ? 'selected' : '' ?>
+                                        >
+                                            <?= e($c) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="yearLevel">Year Level</label>
+
+                                <select class="input" id="yearLevel" name="yearLevel" required>
+                                    <option value="">Select year level</option>
+
+                                    <?php
+                                    $years = [
+                                        '1st Year',
+                                        '2nd Year',
+                                        '3rd Year',
+                                        '4th Year'
+                                    ];
+
+                                    foreach ($years as $year):
+                                    ?>
+                                        <option
+                                            value="<?= e($year) ?>"
+                                            <?= $yearLevel === $year ? 'selected' : '' ?>
+                                        >
+                                            <?= e($year) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+
+                                </select>
+                            </div>
+
+                        </div>
                     </div>
 
+                    <!-- PASSWORD SECTION -->
+                    <div class="form-section">
+
+                        <div class="section-title">
+                            <svg viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="11" width="18" height="11" rx="2"/>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                            </svg>
+
+                            2. Account Security
+                        </div>
+
+                        <div class="form-row">
+
+                            <div class="field">
+                                <label for="password">Password</label>
+
+                                <input
+                                    type="password"
+                                    class="input"
+                                    id="password"
+                                    name="password"
+                                    placeholder="Create password"
+                                    required
+                                >
+                            </div>
+
+                            <div class="field">
+                                <label for="confirmPassword">Confirm Password</label>
+
+                                <input
+                                    type="password"
+                                    class="input"
+                                    id="confirmPassword"
+                                    name="confirmPassword"
+                                    placeholder="Confirm password"
+                                    required
+                                >
+                            </div>
+
+                            <div class="span-2 password-reqs-container">
+
+                                <div class="req-item" id="req-length">
+                                    ✓ 8+ characters
+                                </div>
+
+                                <div class="req-item" id="req-upper">
+                                    ✓ 1 uppercase
+                                </div>
+
+                                <div class="req-item" id="req-lower">
+                                    ✓ 1 lowercase
+                                </div>
+
+                                <div class="req-item" id="req-num-spec">
+                                    ✓ 1 number & symbol
+                                </div>
+
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- AUTOMATIC VERIFICATION NOTICE -->
+                    <div class="verification-note">
+
+                        <svg viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <path d="m8 12 3 3 5-6"/>
+                        </svg>
+
+                        <div>
+                            <strong>Student Verification</strong><br>
+                            Your information will be checked against the
+                            official ACLC student records. Make sure your
+                            name, Student ID, and course are correct.
+                        </div>
+
+                    </div>
+
+                    <button type="submit" class="btn" id="submitBtn">
+                        Create Account
+
+                        <svg width="18" height="18" viewBox="0 0 24 24"
+                             fill="none" stroke="currentColor"
+                             stroke-width="2.2" stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <line x1="4" y1="12" x2="20" y2="12"/>
+                            <polyline points="13 5 20 12 13 19"/>
+                        </svg>
+                    </button>
+
+                </form>
+
+                <?php else: ?>
+
+                <!-- EMAIL OTP VERIFICATION -->
+                <div class="otp-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="4" width="20" height="16" rx="2"/>
+                        <path d="m22 7-10 6L2 7"/>
+                    </svg>
                 </div>
 
-                <button type="submit" class="btn" id="submitBtn">
-                    Create Account
+                <p class="otp-text">
+                    Enter the 6-digit code we sent to
+                    <strong><?= e($maskedEmail) ?></strong>.<br>
+                    The code expires in <strong><?= (int) (OTP_TTL / 60) ?> minutes</strong>.
+                </p>
 
-                    <svg width="18" height="18" viewBox="0 0 24 24"
-                         fill="none" stroke="currentColor"
-                         stroke-width="2.2" stroke-linecap="round"
-                         stroke-linejoin="round">
-                        <line x1="4" y1="12" x2="20" y2="12"/>
-                        <polyline points="13 5 20 12 13 19"/>
-                    </svg>
-                </button>
+                <form method="POST" action="" id="verifyForm" autocomplete="off">
+                    <input type="hidden" name="action" value="verify">
 
-            </form>
+                    <div class="field">
+                        <label for="otp">Verification Code</label>
+                        <input
+                            type="text"
+                            class="input otp-input"
+                            id="otp"
+                            name="otp"
+                            inputmode="numeric"
+                            pattern="\d{6}"
+                            maxlength="6"
+                            placeholder="&bull;&bull;&bull;&bull;&bull;&bull;"
+                            autocomplete="one-time-code"
+                            autofocus
+                            required
+                        >
+                    </div>
 
-            <?php else: ?>
+                    <p class="otp-meta">Didn't receive it? Check your spam or junk folder.</p>
 
-            <!-- EMAIL OTP VERIFICATION -->
-            <div class="otp-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="4" width="20" height="16" rx="2"/>
-                    <path d="m22 7-10 6L2 7"/>
-                </svg>
-            </div>
+                    <button type="submit" class="btn" id="verifyBtn">
+                        Verify &amp; Create Account
 
-            <p class="otp-text">
-                Enter the 6-digit code we sent to
-                <strong><?= e($maskedEmail) ?></strong>.<br>
-                The code expires in <strong><?= (int) (OTP_TTL / 60) ?> minutes</strong>.
-            </p>
-
-            <form method="POST" action="" id="verifyForm" autocomplete="off">
-                <input type="hidden" name="action" value="verify">
-
-                <div class="field">
-                    <label for="otp">Verification Code</label>
-                    <input
-                        type="text"
-                        class="input otp-input"
-                        id="otp"
-                        name="otp"
-                        inputmode="numeric"
-                        pattern="\d{6}"
-                        maxlength="6"
-                        placeholder="&bull;&bull;&bull;&bull;&bull;&bull;"
-                        autocomplete="one-time-code"
-                        autofocus
-                        required
-                    >
-                </div>
-
-                <p class="otp-meta">Didn't receive it? Check your spam or junk folder.</p>
-
-                <button type="submit" class="btn" id="verifyBtn">
-                    Verify &amp; Create Account
-
-                    <svg width="18" height="18" viewBox="0 0 24 24"
-                         fill="none" stroke="currentColor"
-                         stroke-width="2.2" stroke-linecap="round"
-                         stroke-linejoin="round">
-                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-                        <polyline points="22 4 12 14.01 9 11.01"/>
-                    </svg>
-                </button>
-            </form>
-
-            <div class="otp-actions">
-                <form method="POST" action="" style="margin:0;">
-                    <input type="hidden" name="action" value="resend">
-                    <button type="submit" class="link-btn" id="resendBtn"
-                            data-wait="<?= (int) $resendWait ?>"
-                            <?= $resendsLeft <= 0 ? 'disabled' : '' ?>>
-                        Resend code
+                        <svg width="18" height="18" viewBox="0 0 24 24"
+                             fill="none" stroke="currentColor"
+                             stroke-width="2.2" stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                            <polyline points="22 4 12 14.01 9 11.01"/>
+                        </svg>
                     </button>
                 </form>
 
-                <a href="register.php?restart=1">Use a different email</a>
+                <div class="otp-actions">
+                    <form method="POST" action="" style="margin:0;">
+                        <input type="hidden" name="action" value="resend">
+                        <button type="submit" class="link-btn" id="resendBtn"
+                                data-wait="<?= (int) $resendWait ?>"
+                                <?= $resendsLeft <= 0 ? 'disabled' : '' ?>>
+                            Resend code
+                        </button>
+                    </form>
+
+                    <a href="register.php?restart=1">Use a different email</a>
+                </div>
+
+                <?php endif; ?>
+
+                <p class="auth-foot">
+                    Already have an account?
+                    <a href="index.php">Sign In</a>
+                </p>
+
             </div>
-
-            <?php endif; ?>
-
-            <p class="auth-foot">
-                Already have an account?
-                <a href="index.php">Sign In</a>
-            </p>
-
         </div>
 
     </div>

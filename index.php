@@ -95,10 +95,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     <style>
         :root {
             --navy: #090d38;        /* headings */
-            --indigo: #1a01b6;      /* main brand blue: button, 'Back', links */
+            --indigo: #1a01b6;      /* main brand blue: button, links */
             --vivid: #2300ff;       /* bright blue: 'Archive' and Sign Up link */
-            --deep: #001cae;        /* the curved stripe */
-            --lavender: #f3f3ff;    /* right-side background */
+            --deep: #001cae;
+            --lavender: #f3f3ff;
             --blue: #3b82f6;
             --violet: #7c3aed;
             --periwinkle: #a5b4fc;
@@ -109,117 +109,122 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             --font: 'Inter', sans-serif;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        html, body { height: 100%; }
+        html, body { min-height: 100%; }
         body {
             font-family: var(--font);
             color: var(--text-dark);
             -webkit-font-smoothing: antialiased;
-            background: var(--lavender);
+            background: #02030f;
         }
 
-        /* ---------- Page canvas ---------- */
+        /* ---------- Dark page with a blue glow along the top ---------- */
         .page {
             position: relative;
             min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(1rem, 4vh, 3rem) clamp(1rem, 4vw, 4rem);
             overflow: hidden;
-            background: linear-gradient(160deg, #2208c4 0%, #0f1fb4 50%, #06168f 100%);
-        }
-        /* thin light bar across the very top */
-        .page::before {
-            content: "";
-            position: absolute; top: 0; left: 0; right: 0; height: 4px; z-index: 4;
-            background: linear-gradient(90deg, #a5b4fc, #c7d2fe 60%, #818cf8);
-        }
-
-        /* Deep blue stripe that follows the curve */
-        .stripe { display: none; }
-
-        /* Dark photo panel with curved right edge */
-        .hero {
-            position: absolute;
-            inset: 0;
-            clip-path: url(#arc);
             background:
-                linear-gradient(100deg, rgba(48, 34, 168, 0.80) 0%, rgba(46, 34, 160, 0.74) 55%, rgba(42, 32, 150, 0.70) 100%),
-                url('assets/backgroundpic.png') center / cover no-repeat;
-            z-index: 1;
+                radial-gradient(ellipse 38% 22% at 72% 0%, rgba(99, 102, 241, 0.95) 0%, rgba(35, 0, 255, 0.55) 45%, transparent 100%),
+                radial-gradient(ellipse 60% 30% at 55% 0%, rgba(26, 1, 182, 0.65) 0%, transparent 100%),
+                radial-gradient(ellipse 25% 45% at 100% 20%, rgba(26, 1, 182, 0.45) 0%, transparent 100%),
+                radial-gradient(ellipse 40% 12% at 60% 100%, rgba(26, 1, 182, 0.30) 0%, transparent 100%),
+                #02030f;
         }
 
-        /* Dotted decorations */
+        /* ---------- Big white rounded shell ---------- */
+        .shell {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 1240px;
+            min-height: min(820px, calc(100vh - 8vh));
+            display: grid;
+            grid-template-columns: 1.1fr 1fr;
+            gap: 0;
+            padding: 14px;
+            background: #fff;
+            border-radius: 24px;
+            box-shadow: 0 40px 90px -30px rgba(35, 0, 255, 0.45);
+        }
+
+        /* ---------- Left: rounded brand panel ---------- */
+        .hero {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            color: #fff;
+            padding: clamp(2rem, 4vw, 3.4rem);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background:
+                linear-gradient(160deg, rgba(48, 34, 168, 0.86) 0%, rgba(22, 24, 170, 0.80) 55%, rgba(6, 22, 143, 0.88) 100%),
+                url('assets/backgroundpic.png') center / cover no-repeat,
+                #1a01b6;
+        }
         .dots {
             position: absolute;
+            top: 22px; left: 22px;
+            width: 170px; height: 120px;
             pointer-events: none;
+            color: rgba(255, 255, 255, 0.25);
             background-image: radial-gradient(circle, currentColor 1.5px, transparent 1.6px);
             background-size: 22px 22px;
         }
-        .dots-tl { top: 24px; left: 24px; width: 210px; height: 170px; color: rgba(255, 255, 255, 0.28); z-index: 2; }
-        .dots-br { bottom: 24px; right: 24px; width: 260px; height: 190px; color: rgba(165, 180, 252, 0.35); z-index: 1; }
+        .hero > *:not(.dots) { position: relative; z-index: 1; }
 
-        /* ---------- Layout grid ---------- */
-        .stage {
-            position: relative;
-            z-index: 3;
-            min-height: 100vh;
-            display: grid;
-            grid-template-columns: 1fr 470px;
-            align-items: center;
-            gap: 3rem;
-            padding: 3rem clamp(2rem, 10vw, 11rem) 3rem clamp(2rem, 9vw, 10rem);
-        }
-
-        /* ---------- Left content ---------- */
-        .left-text { color: #fff; min-width: 0; }
-
-        .top-brand { display: flex; align-items: center; gap: 1.1rem; }
-        .top-brand img { width: 86px; height: 86px; border-radius: 50%; background: #fff; padding: 2px; flex-shrink: 0; }
-        .top-brand .name { font-size: 1.85rem; font-weight: 800; line-height: 1.1; letter-spacing: 0.3px; }
-        .top-brand .name small { display: block; font-size: 1.05rem; font-weight: 500; letter-spacing: 3px; opacity: 0.85; margin-top: 6px; }
+        .top-brand { display: flex; align-items: center; gap: 1rem; }
+        .top-brand img { width: 72px; height: 72px; border-radius: 50%; background: #fff; padding: 2px; flex-shrink: 0; }
+        .top-brand .name { font-size: 1.5rem; font-weight: 800; line-height: 1.1; letter-spacing: 0.3px; }
+        .top-brand .name small { display: block; font-size: 0.9rem; font-weight: 500; letter-spacing: 3px; opacity: 0.85; margin-top: 5px; }
 
         .brand-underline {
             width: 90px;
             height: 3px;
             border-radius: 2px;
-            margin: 2.4rem 0 2.2rem;
-            background: linear-gradient(90deg, #c026d3 0%, #3b82f6 100%);
+            margin: 2rem 0 1.8rem;
+            background: linear-gradient(90deg, #f03f3f 0%, #f03f3f 100%);
         }
 
-        .welcome-sub { font-size: 1.5rem; font-weight: 400; opacity: 0.95; margin-bottom: 0.2rem; }
-        .main-title { font-size: clamp(3.4rem, 6vw, 5.2rem); font-weight: 800; line-height: 1.05; letter-spacing: -2px; margin-bottom: 1.4rem; }
-        .main-title .grad { color: var(--vivid); }
-        .description { font-size: 1.05rem; line-height: 1.65; max-width: 460px; color: rgba(255, 255, 255, 0.88); margin-bottom: 3rem; }
+        .welcome-sub { font-size: 1.3rem; font-weight: 400; opacity: 0.95; margin-bottom: 0.2rem; }
+        .main-title { font-size: clamp(2.8rem, 5vw, 4.4rem); font-weight: 800; line-height: 1.05; letter-spacing: -2px; margin-bottom: 1.2rem; }
+        .main-title .grad { color: #f03f3f; }
+        .description { font-size: 1rem; line-height: 1.65; max-width: 440px; color: rgba(255, 255, 255, 0.88); margin-bottom: 2.2rem; }
 
-        /* Feature strip */
+        /* Feature list (stacked inside the panel) */
         .features {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            width: min(100%, 780px);
-            padding: 1.1rem 0.5rem;
+            width: 100%;
+            max-width: 460px;
             border: 1px solid rgba(255, 255, 255, 0.22);
             border-radius: 14px;
             background: rgba(255, 255, 255, 0.06);
             backdrop-filter: blur(6px);
         }
-        .feature { display: flex; align-items: center; gap: 0.85rem; padding: 0.25rem 1.1rem; }
-        .feature + .feature { border-left: 1px solid rgba(255, 255, 255, 0.18); }
+        .feature { display: flex; align-items: center; gap: 0.9rem; padding: 0.9rem 1.1rem; }
+        .feature + .feature { border-top: 1px solid rgba(255, 255, 255, 0.18); }
         .feature .ico {
-            width: 52px; height: 52px; flex-shrink: 0;
+            width: 44px; height: 44px; flex-shrink: 0;
             border-radius: 50%;
             display: flex; align-items: center; justify-content: center;
-            background: rgba(99, 102, 241, 0.22);
-            color: #8f93ff;
+            background: rgba(99, 102, 241, 0.28);
+            color: #b4b8ff;
         }
-        .feature .ico svg { width: 26px; height: 26px; }
-        .feature strong { display: block; font-size: 0.92rem; font-weight: 700; color: #fff; margin-bottom: 3px; }
-        .feature span { display: block; font-size: 0.74rem; line-height: 1.45; color: rgba(255, 255, 255, 0.75); }
+        .feature .ico svg { width: 22px; height: 22px; }
+        .feature strong { display: block; font-size: 0.9rem; font-weight: 700; color: #fff; margin-bottom: 2px; }
+        .feature span { display: block; font-size: 0.75rem; line-height: 1.45; color: rgba(255, 255, 255, 0.75); }
 
-        /* ---------- Auth card ---------- */
-        .auth-card {
-            background: #fff;
-            border-radius: 24px;
-            padding: 2.4rem 2.4rem 2rem;
-            box-shadow: 0 30px 60px -20px rgba(40, 30, 140, 0.30), 0 8px 24px rgba(15, 23, 42, 0.06);
-            width: 100%;
+        /* ---------- Right: form on white ---------- */
+        .auth {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(1.5rem, 4vw, 3rem);
         }
+        .auth-inner { width: 100%; max-width: 400px; }
+
         .card-header { text-align: center; margin-bottom: 2rem; }
         .school-logo { width: 76px; height: 76px; object-fit: contain; border-radius: 50%; margin-bottom: 0.9rem; }
         .card-header h3 { font-size: 2rem; font-weight: 800; letter-spacing: -0.5px; color: var(--navy); margin-bottom: 0.35rem; }
@@ -284,47 +289,31 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         .auth-foot a:hover { text-decoration: underline; }
 
         /* ---------- Tablet / mobile ---------- */
-        @media (max-width: 1100px) {
-            .features { grid-template-columns: 1fr; gap: 0.5rem; }
-            .feature + .feature { border-left: none; border-top: 1px solid rgba(255, 255, 255, 0.18); padding-top: 0.75rem; margin-top: 0.25rem; }
-        }
         @media (max-width: 960px) {
-            .hero { clip-path: none; }
-            .dots-br { display: none; }
-            .stage { grid-template-columns: 1fr; max-width: 560px; margin: 0 auto; padding: 2.5rem 1.25rem; gap: 2.5rem; }
-            .left-text { text-align: center; }
+            .page { align-items: flex-start; padding: 0.75rem; }
+            .shell { grid-template-columns: 1fr; min-height: 0; max-width: 560px; }
+            .hero { padding: 2rem 1.5rem; text-align: center; align-items: center; }
             .top-brand { justify-content: center; text-align: left; }
             .brand-underline { margin-left: auto; margin-right: auto; }
-            .description { margin-left: auto; margin-right: auto; }
-            .features { text-align: left; margin: 0 auto; }
-            .auth-card { padding: 2rem 1.5rem; }
+            .description { margin-left: auto; margin-right: auto; margin-bottom: 1.6rem; }
+            .features { text-align: left; }
+            .auth { padding: 2rem 1rem 1.5rem; }
+        }
+        @media (max-width: 480px) {
+            .features { display: none; }
+            .shell { padding: 10px; border-radius: 20px; }
         }
     </style>
 </head>
 <body>
 
-<!-- Curve shapes (scale with the page) -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-    <defs>
-        <clipPath id="arc" clipPathUnits="objectBoundingBox">
-            <path d="M0,0 H0.67 C0.665,0.38 0.6,0.78 0.46,1 H0 Z"/>
-        </clipPath>
-        <clipPath id="arcStripe" clipPathUnits="objectBoundingBox">
-            <path d="M0,0 H0.79 C0.745,0.45 0.705,0.76 0.505,1 H0 Z"/>
-        </clipPath>
-    </defs>
-</svg>
-
 <div class="page">
-    <div class="stripe"></div>
-    <div class="hero"></div>
-    <div class="dots dots-tl"></div>    
-    <div class="dots dots-br"></div>
+    <div class="shell">
 
-    <div class="stage">
+        <!-- Left: brand panel -->
+        <div class="hero">
+            <div class="dots"></div>
 
-        <!-- Left Side Content -->
-        <div class="left-text">
             <div class="top-brand">
                 <img src="assets/logo1.png" alt="ACLC Logo">
                 <div class="name">ACLC<br>COLLEGE<small>OF MANDAUE</small></div>
@@ -359,57 +348,60 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             </div>
         </div>
 
-        <!-- Right Side Auth Card -->
-        <div class="auth-card">
-            <div class="card-header">
-                <img src="assets/logo1.png" alt="School Logo" class="school-logo">
-                <h3>Welcome <span class="grad">Back</span></h3>
-                <p>Sign in to continue to ScholArchive</p>
+        <!-- Right: sign-in form -->
+        <div class="auth">
+            <div class="auth-inner">
+                <div class="card-header">
+                    <img src="assets/logo1.png" alt="School Logo" class="school-logo">
+                    <h3>Welcome <span class="grad">Back</span></h3>
+                    <p>Sign in to continue to ScholArchive</p>
+                </div>
+
+                <?php if (!empty($error)): ?>
+                    <div class="alert" role="alert">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        <div><?= e($error) ?></div>
+                    </div>
+                <?php endif; ?>
+
+                <form method="POST" action="">
+                    <div class="field">
+                        <label for="email">Email Address</label>
+                        <div class="input-wrap">
+                            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                            <input type="email" class="input" name="email" id="email" placeholder="e.g. user@scholarchive.edu" required value="<?= isset($_POST['email']) ? e($_POST['email']) : '' ?>">
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label for="password">Password</label>
+                        <div class="input-wrap">
+                            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                            <input type="password" class="input" name="password" id="password" placeholder="Enter your password" required style="padding-right:48px;">
+                            <button type="button" class="pw-toggle" id="togglePw" aria-label="Toggle password visibility">
+                                <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                <svg id="eyeOffIcon" style="display:none;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-options">
+                        <label class="remember-me"><input type="checkbox" name="remember"> Remember me</label>
+                        <a href="forgot_password.php" class="forgot-link">Forgot Password?</a>
+                    </div>
+
+                    <button type="submit" class="btn">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="13 5 20 12 13 19"/></svg>
+                        Sign In
+                    </button>
+                </form>
+
+                <div class="divider">OR</div>
+
+                <p class="auth-foot">Don't have an account? <a href="register.php">Sign Up</a></p>
             </div>
-
-            <?php if (!empty($error)): ?>
-                <div class="alert" role="alert">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                    <div><?= e($error) ?></div>
-                </div>
-            <?php endif; ?>
-
-            <form method="POST" action="">
-                <div class="field">
-                    <label for="email">Email Address</label>
-                    <div class="input-wrap">
-                        <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-                        <input type="email" class="input" name="email" id="email" placeholder="e.g. user@scholarchive.edu" required value="<?= isset($_POST['email']) ? e($_POST['email']) : '' ?>">
-                    </div>
-                </div>
-
-                <div class="field">
-                    <label for="password">Password</label>
-                    <div class="input-wrap">
-                        <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        <input type="password" class="input" name="password" id="password" placeholder="Enter your password" required style="padding-right:48px;">
-                        <button type="button" class="pw-toggle" id="togglePw" aria-label="Toggle password visibility">
-                            <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                            <svg id="eyeOffIcon" style="display:none;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="form-options">
-                    <label class="remember-me"><input type="checkbox" name="remember"> Remember me</label>
-                    <a href="forgot_password.php" class="forgot-link">Forgot Password?</a>
-                </div>
-
-                <button type="submit" class="btn">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="13 5 20 12 13 19"/></svg>
-                    Sign In
-                </button>
-            </form>
-
-            <div class="divider">OR</div>
-
-            <p class="auth-foot">Don't have an account? <a href="register.php">Sign Up</a></p>
         </div>
+
     </div>
 </div>
 

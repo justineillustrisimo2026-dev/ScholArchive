@@ -344,9 +344,9 @@ if ($row && $step === 'code') {
     <style>
         :root {
             --primary: #1a01b6;     /* main brand blue: button, links, focus */
-            --vivid: #2300ff;       /* bright blue: 'Archive', link hover/button hover */
-            --deep: #001cae;        /* the curved stripe */
-            --lavender: #f3f3ff;    /* page background */
+            --vivid: #2300ff;       /* bright blue: link hover/button hover */
+            --deep: #001cae;
+            --lavender: #f3f3ff;
             --navy: #090d38;        /* headings */
             --text-dark: #0f172a;
             --text-muted: #64779b;
@@ -360,75 +360,102 @@ if ($row && $step === 'code') {
             font-family: var(--font);
             color: var(--text-dark);
             -webkit-font-smoothing: antialiased;
-            background: var(--lavender);
+            background: #02030f;
         }
 
-        /* ---------- Page canvas ---------- */
+        /* ---------- Dark page with a blue glow along the top ---------- */
         .page {
             position: relative;
             min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(1rem, 4vh, 3rem) clamp(1rem, 4vw, 4rem);
             overflow: hidden;
-            background: linear-gradient(160deg, #2208c4 0%, #0f1fb4 50%, #06168f 100%);
-        }
-        /* thin light bar across the very top */
-        .page::before {
-            content: "";
-            position: absolute; top: 0; left: 0; right: 0; height: 4px; z-index: 4;
-            background: linear-gradient(90deg, #a5b4fc, #c7d2fe 60%, #818cf8);
-        }
-        .stripe { display: none; }
-        .hero {
-            position: absolute;
-            inset: 0;
-            clip-path: url(#arc);
             background:
-                linear-gradient(100deg, rgba(48, 34, 168, 0.80) 0%, rgba(46, 34, 160, 0.74) 55%, rgba(42, 32, 150, 0.70) 100%),
-                url('assets/backgroundpic.png') center / cover no-repeat;
+                radial-gradient(ellipse 38% 22% at 72% 0%, rgba(99, 102, 241, 0.95) 0%, rgba(35, 0, 255, 0.55) 45%, transparent 100%),
+                radial-gradient(ellipse 60% 30% at 55% 0%, rgba(26, 1, 182, 0.65) 0%, transparent 100%),
+                radial-gradient(ellipse 25% 45% at 100% 20%, rgba(26, 1, 182, 0.45) 0%, transparent 100%),
+                radial-gradient(ellipse 40% 12% at 60% 100%, rgba(26, 1, 182, 0.30) 0%, transparent 100%),
+                #02030f;
+        }
+
+        /* ---------- Big white rounded shell ---------- */
+        .shell {
+            position: relative;
             z-index: 1;
+            width: 100%;
+            max-width: 1240px;
+            min-height: min(820px, calc(100vh - 8vh));
+            display: grid;
+            grid-template-columns: 1.1fr 1fr;
+            gap: 0;
+            padding: 14px;
+            background: #fff;
+            border-radius: 24px;
+            box-shadow: 0 40px 90px -30px rgba(35, 0, 255, 0.45);
+        }
+
+        /* ---------- Left: rounded brand panel ---------- */
+        .hero {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            color: #fff;
+            padding: clamp(2rem, 4vw, 3.4rem);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background:
+                linear-gradient(160deg, rgba(48, 34, 168, 0.86) 0%, rgba(22, 24, 170, 0.80) 55%, rgba(6, 22, 143, 0.88) 100%),
+                url('assets/backgroundpic.png') center / cover no-repeat,
+                #1a01b6;
         }
         .dots {
             position: absolute;
+            top: 22px; left: 22px;
+            width: 170px; height: 120px;
             pointer-events: none;
+            color: rgba(255, 255, 255, 0.25);
             background-image: radial-gradient(circle, currentColor 1.5px, transparent 1.6px);
             background-size: 22px 22px;
         }
-        .dots-tl { top: 24px; left: 24px; width: 210px; height: 170px; color: rgba(255, 255, 255, 0.28); z-index: 2; }
-        .dots-br { bottom: 24px; right: 24px; width: 260px; height: 190px; color: rgba(165, 180, 252, 0.35); z-index: 1; }
+        .hero > *:not(.dots) { position: relative; z-index: 1; }
 
-        /* ---------- Layout grid ---------- */
-        .stage {
-            position: relative;
-            z-index: 3;
-            min-height: 100vh;
-            display: grid;
-            grid-template-columns: 1fr 470px;
-            align-items: center;
-            gap: 3rem;
-            padding: 3rem clamp(2rem, 10vw, 11rem) 3rem clamp(2rem, 9vw, 10rem);
+        .top-brand { display: flex; align-items: center; gap: 1rem; }
+        .top-brand img { width: 72px; height: 72px; border-radius: 50%; background: #fff; padding: 2px; flex-shrink: 0; }
+        .top-brand .name { font-size: 1.5rem; font-weight: 800; line-height: 1.1; letter-spacing: 0.3px; }
+        .top-brand .name small { display: block; font-size: 0.9rem; font-weight: 500; letter-spacing: 3px; opacity: 0.85; margin-top: 5px; }
+        .brand-underline { width: 90px; height: 3px; border-radius: 2px; margin: 2rem 0 1.8rem; background: linear-gradient(90deg, #f03f3f 0%, #f03f3f 100%); }
+        .welcome-sub { font-size: 1.3rem; font-weight: 400; opacity: 0.95; margin-bottom: 0.2rem; }
+        .main-title { font-size: clamp(2.8rem, 5vw, 4.4rem); font-weight: 800; line-height: 1.05; letter-spacing: -2px; margin-bottom: 1.2rem; }
+        .main-title .grad { color: #f03f3f; }
+        .description { font-size: 1rem; line-height: 1.65; max-width: 440px; color: rgba(255, 255, 255, 0.88); margin-bottom: 2.2rem; }
+
+        .features {
+            width: 100%;
+            max-width: 460px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(6px);
         }
+        .feature { display: flex; align-items: center; gap: 0.9rem; padding: 0.9rem 1.1rem; }
+        .feature + .feature { border-top: 1px solid rgba(255, 255, 255, 0.18); }
+        .feature .ico { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(99, 102, 241, 0.28); color: #b4b8ff; }
+        .feature .ico svg { width: 22px; height: 22px; }
+        .feature strong { display: block; font-size: 0.9rem; font-weight: 700; color: #fff; margin-bottom: 2px; }
+        .feature span { display: block; font-size: 0.75rem; line-height: 1.45; color: rgba(255, 255, 255, 0.75); }
 
-        /* ---------- Left content ---------- */
-        .left-text { color: #fff; min-width: 0; }
-        .top-brand { display: flex; align-items: center; gap: 1.1rem; }
-        .top-brand img { width: 86px; height: 86px; border-radius: 50%; background: #fff; padding: 2px; flex-shrink: 0; }
-        .top-brand .name { font-size: 1.85rem; font-weight: 800; line-height: 1.1; letter-spacing: 0.3px; }
-        .top-brand .name small { display: block; font-size: 1.05rem; font-weight: 500; letter-spacing: 3px; opacity: 0.85; margin-top: 6px; }
-        .brand-underline { width: 90px; height: 3px; border-radius: 2px; margin: 2.4rem 0 2.2rem; background: linear-gradient(90deg, #c026d3 0%, #3b82f6 100%); }
-        .welcome-sub { font-size: 1.5rem; font-weight: 400; opacity: 0.95; margin-bottom: 0.2rem; }
-        .main-title { font-size: clamp(3.4rem, 6vw, 5.2rem); font-weight: 800; line-height: 1.05; letter-spacing: -2px; margin-bottom: 1.4rem; }
-        .main-title .grad { color: var(--vivid); }
-        .description { font-size: 1.05rem; line-height: 1.65; max-width: 460px; color: rgba(255, 255, 255, 0.88); margin-bottom: 3rem; }
+        /* ---------- Right: form on white ---------- */
+        .auth {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(1.5rem, 4vw, 3rem);
+        }
+        .auth-inner { width: 100%; max-width: 420px; }
 
-        .features { display: grid; grid-template-columns: repeat(3, 1fr); width: min(100%, 780px); padding: 1.1rem 0.5rem; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 14px; background: rgba(255, 255, 255, 0.06); backdrop-filter: blur(6px); }
-        .feature { display: flex; align-items: center; gap: 0.85rem; padding: 0.25rem 1.1rem; }
-        .feature + .feature { border-left: 1px solid rgba(255, 255, 255, 0.18); }
-        .feature .ico { width: 52px; height: 52px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(99, 102, 241, 0.22); color: #8f93ff; }
-        .feature .ico svg { width: 26px; height: 26px; }
-        .feature strong { display: block; font-size: 0.92rem; font-weight: 700; color: #fff; margin-bottom: 3px; }
-        .feature span { display: block; font-size: 0.74rem; line-height: 1.45; color: rgba(255, 255, 255, 0.75); }
-
-        /* ---------- Auth card ---------- */
-        .auth-card { background: #fff; border-radius: 24px; padding: 2.4rem 2.4rem 2rem; box-shadow: 0 30px 60px -20px rgba(40, 30, 140, 0.30), 0 8px 24px rgba(15, 23, 42, 0.06); width: 100%; }
         .card-header { text-align: center; margin-bottom: 1.8rem; }
         .lock-icon-wrap { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; background: #e0e7ff; color: var(--primary); border-radius: 50%; margin-bottom: 1rem; }
         .card-header h3 { font-size: 2rem; font-weight: 800; letter-spacing: -0.5px; color: var(--navy); margin-bottom: 0.45rem; }
@@ -459,23 +486,6 @@ if ($row && $step === 'code') {
         .auth-foot a { color: var(--vivid); text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
         .auth-foot a:hover { text-decoration: underline; }
 
-        /* ---------- Responsive ---------- */
-        @media (max-width: 1100px) {
-            .features { grid-template-columns: 1fr; gap: 0.5rem; }
-            .feature + .feature { border-left: none; border-top: 1px solid rgba(255, 255, 255, 0.18); padding-top: 0.75rem; margin-top: 0.25rem; }
-        }
-        @media (max-width: 960px) {
-            .hero { clip-path: none; }
-            .dots-br { display: none; }
-            .stage { grid-template-columns: 1fr; max-width: 560px; margin: 0 auto; padding: 2.5rem 1.25rem; gap: 2.5rem; }
-            .left-text { text-align: center; }
-            .top-brand { justify-content: center; text-align: left; }
-            .brand-underline { margin-left: auto; margin-right: auto; }
-            .description { margin-left: auto; margin-right: auto; }
-            .features { text-align: left; margin: 0 auto; }
-            .auth-card { padding: 2rem 1.5rem; }
-        }
-
         /* ---------- OTP / password reset steps ---------- */
         .input.otp-input { height: 62px; padding: 0 0 0 .7rem; text-align: center; font-size: 1.8rem; font-weight: 800; letter-spacing: .7rem; font-variant-numeric: tabular-nums; }
         .hint { text-align: center; font-size: 0.78rem; color: var(--text-muted); margin: -0.4rem 0 1.3rem; }
@@ -491,26 +501,36 @@ if ($row && $step === 'code') {
         .req-item.met { color: #10b981; font-weight: 600; }
         .req-item.met::before { content: "\2713"; color: #10b981; }
         .btn:disabled { opacity: 0.7; cursor: wait; transform: none; }
+
+        /* ---------- Tablet / mobile ---------- */
+        @media (max-width: 960px) {
+            .page { align-items: flex-start; }
+            .shell { grid-template-columns: 1fr; min-height: 0; max-width: 560px; }
+            .hero { padding: 2rem 1.5rem; text-align: center; align-items: center; }
+            .top-brand { justify-content: center; text-align: left; }
+            .brand-underline { margin-left: auto; margin-right: auto; }
+            .description { margin-left: auto; margin-right: auto; margin-bottom: 1.6rem; }
+            .features { text-align: left; }
+            .auth { padding: 2rem 1rem 1.5rem; }
+        }
+        @media (max-width: 480px) {
+            .features { display: none; }
+            .shell { padding: 10px; border-radius: 20px; }
+            .top-brand img { width: 60px; height: 60px; }
+            .top-brand .name { font-size: 1.3rem; }
+            .main-title { font-size: 2.5rem; }
+        }
     </style>
 </head>
 <body>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-    <defs>
-        <clipPath id="arc" clipPathUnits="objectBoundingBox"><path d="M0,0 H0.67 C0.665,0.38 0.6,0.78 0.46,1 H0 Z"/></clipPath>
-        <clipPath id="arcStripe" clipPathUnits="objectBoundingBox"><path d="M0,0 H0.79 C0.745,0.45 0.705,0.76 0.505,1 H0 Z"/></clipPath>
-    </defs>
-</svg>
-
 <div class="page">
-    <div class="stripe"></div>
-    <div class="hero"></div>
-    <div class="dots dots-tl"></div>
-    <div class="dots dots-br"></div>
+    <div class="shell">
 
-    <div class="stage">
+        <!-- LEFT: BRAND PANEL -->
+        <div class="hero">
+            <div class="dots"></div>
 
-        <div class="left-text">
             <div class="top-brand">
                 <img src="assets/logo1.png" alt="ACLC Logo">
                 <div class="name">ACLC<br>COLLEGE<small>OF MANDAUE</small></div>
@@ -536,136 +556,140 @@ if ($row && $step === 'code') {
             </div>
         </div>
 
-        <div class="auth-card">
+        <!-- RIGHT: PASSWORD RESET STEPS -->
+        <div class="auth">
+            <div class="auth-inner">
 
-            <div class="card-header">
-                <div class="lock-icon-wrap">
+                <div class="card-header">
+                    <div class="lock-icon-wrap">
+                        <?php if ($step === 'code'): ?>
+                            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        <?php elseif ($step === 'reset'): ?>
+                            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                        <?php else: ?>
+                            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <?php endif; ?>
+                    </div>
+
                     <?php if ($step === 'code'): ?>
-                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        <h3>Check Your <span class="grad">Email</span></h3>
+                        <p>Enter the 6-digit code we sent to <strong><?= e($maskedEmail) ?></strong>. It expires in <?= (int) (PR_OTP_TTL / 60) ?> minutes.</p>
                     <?php elseif ($step === 'reset'): ?>
-                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                        <h3>New <span class="grad">Password</span></h3>
+                        <p>Your email is verified. Choose a strong new password for your account.</p>
                     <?php else: ?>
-                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <h3>Forgot <span class="grad">Password?</span></h3>
+                        <p>Enter your registered email address and we'll send you a 6-digit verification code.</p>
                     <?php endif; ?>
                 </div>
 
-                <?php if ($step === 'code'): ?>
-                    <h3>Check Your <span class="grad">Email</span></h3>
-                    <p>Enter the 6-digit code we sent to <strong><?= e($maskedEmail) ?></strong>. It expires in <?= (int) (PR_OTP_TTL / 60) ?> minutes.</p>
-                <?php elseif ($step === 'reset'): ?>
-                    <h3>New <span class="grad">Password</span></h3>
-                    <p>Your email is verified. Choose a strong new password for your account.</p>
-                <?php else: ?>
-                    <h3>Forgot <span class="grad">Password?</span></h3>
-                    <p>Enter your registered email address and we'll send you a 6-digit verification code.</p>
+                <?php if (!empty($error)): ?>
+                    <div class="alert alert-error" role="alert">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        <div><?= e($error) ?></div>
+                    </div>
                 <?php endif; ?>
-            </div>
 
-            <?php if (!empty($error)): ?>
-                <div class="alert alert-error" role="alert">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                    <div><?= e($error) ?></div>
-                </div>
-            <?php endif; ?>
+                <?php if (!empty($notice)): ?>
+                    <div class="alert alert-success" role="status">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        <div><?= e($notice) ?></div>
+                    </div>
+                <?php endif; ?>
 
-            <?php if (!empty($notice)): ?>
-                <div class="alert alert-success" role="status">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                    <div><?= e($notice) ?></div>
-                </div>
-            <?php endif; ?>
+                <?php if ($step === 'email'): ?>
 
-            <?php if ($step === 'email'): ?>
-
-                <!-- STEP 1: EMAIL -->
-                <form method="POST" action="">
-                    <input type="hidden" name="action" value="request">
-                    <div class="field">
-                        <label for="email">Email Address</label>
-                        <div class="input-wrap">
-                            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-                            <input type="email" class="input" name="email" id="email" placeholder="e.g. user@scholarchive.edu" value="<?= e($emailValue) ?>" required autofocus>
+                    <!-- STEP 1: EMAIL -->
+                    <form method="POST" action="">
+                        <input type="hidden" name="action" value="request">
+                        <div class="field">
+                            <label for="email">Email Address</label>
+                            <div class="input-wrap">
+                                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                                <input type="email" class="input" name="email" id="email" placeholder="e.g. user@scholarchive.edu" value="<?= e($emailValue) ?>" required autofocus>
+                            </div>
                         </div>
-                    </div>
 
-                    <button type="submit" class="btn" id="requestBtn">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                        Send Verification Code
-                    </button>
-                </form>
-
-            <?php elseif ($step === 'code'): ?>
-
-                <!-- STEP 2: CODE -->
-                <form method="POST" action="" id="verifyForm" autocomplete="off">
-                    <input type="hidden" name="action" value="verify">
-                    <div class="field">
-                        <label for="otp">Verification Code</label>
-                        <input type="text" class="input otp-input" name="otp" id="otp" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;" autocomplete="one-time-code" autofocus required>
-                    </div>
-                    <p class="hint">Didn't receive it? Check your spam or junk folder.</p>
-
-                    <button type="submit" class="btn" id="verifyBtn">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                        Verify Code
-                    </button>
-                </form>
-
-                <div class="otp-actions">
-                    <form method="POST" action="" style="margin:0;">
-                        <input type="hidden" name="action" value="resend">
-                        <button type="submit" class="link-btn" id="resendBtn" data-wait="<?= (int) $resendWait ?>" <?= $resendsLeft <= 0 ? 'disabled' : '' ?>>Resend code</button>
+                        <button type="submit" class="btn" id="requestBtn">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                            Send Verification Code
+                        </button>
                     </form>
-                    <a href="forgot_password.php?restart=1">Use a different email</a>
+
+                <?php elseif ($step === 'code'): ?>
+
+                    <!-- STEP 2: CODE -->
+                    <form method="POST" action="" id="verifyForm" autocomplete="off">
+                        <input type="hidden" name="action" value="verify">
+                        <div class="field">
+                            <label for="otp">Verification Code</label>
+                            <input type="text" class="input otp-input" name="otp" id="otp" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;" autocomplete="one-time-code" autofocus required>
+                        </div>
+                        <p class="hint">Didn't receive it? Check your spam or junk folder.</p>
+
+                        <button type="submit" class="btn" id="verifyBtn">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                            Verify Code
+                        </button>
+                    </form>
+
+                    <div class="otp-actions">
+                        <form method="POST" action="" style="margin:0;">
+                            <input type="hidden" name="action" value="resend">
+                            <button type="submit" class="link-btn" id="resendBtn" data-wait="<?= (int) $resendWait ?>" <?= $resendsLeft <= 0 ? 'disabled' : '' ?>>Resend code</button>
+                        </form>
+                        <a href="forgot_password.php?restart=1">Use a different email</a>
+                    </div>
+
+                <?php else: ?>
+
+                    <!-- STEP 3: NEW PASSWORD -->
+                    <form method="POST" action="" id="resetForm">
+                        <input type="hidden" name="action" value="reset">
+
+                        <div class="field">
+                            <label for="password">New Password</label>
+                            <div class="input-wrap">
+                                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                <input type="password" class="input" name="password" id="password" placeholder="Create a new password" required autofocus>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label for="confirmPassword">Confirm New Password</label>
+                            <div class="input-wrap">
+                                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                <input type="password" class="input" name="confirmPassword" id="confirmPassword" placeholder="Re-enter your new password" required>
+                            </div>
+                        </div>
+
+                        <div class="reqs">
+                            <div class="req-item" id="req-length">8+ characters</div>
+                            <div class="req-item" id="req-upper">1 uppercase</div>
+                            <div class="req-item" id="req-lower">1 lowercase</div>
+                            <div class="req-item" id="req-num-spec">1 number &amp; symbol</div>
+                        </div>
+
+                        <button type="submit" class="btn" id="resetBtn">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                            Update Password
+                        </button>
+                    </form>
+
+                <?php endif; ?>
+
+                <div class="divider">OR</div>
+
+                <div class="auth-foot">
+                    <a href="index.php">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                        Back to Sign In
+                    </a>
                 </div>
 
-            <?php else: ?>
-
-                <!-- STEP 3: NEW PASSWORD -->
-                <form method="POST" action="" id="resetForm">
-                    <input type="hidden" name="action" value="reset">
-
-                    <div class="field">
-                        <label for="password">New Password</label>
-                        <div class="input-wrap">
-                            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                            <input type="password" class="input" name="password" id="password" placeholder="Create a new password" required autofocus>
-                        </div>
-                    </div>
-
-                    <div class="field">
-                        <label for="confirmPassword">Confirm New Password</label>
-                        <div class="input-wrap">
-                            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                            <input type="password" class="input" name="confirmPassword" id="confirmPassword" placeholder="Re-enter your new password" required>
-                        </div>
-                    </div>
-
-                    <div class="reqs">
-                        <div class="req-item" id="req-length">8+ characters</div>
-                        <div class="req-item" id="req-upper">1 uppercase</div>
-                        <div class="req-item" id="req-lower">1 lowercase</div>
-                        <div class="req-item" id="req-num-spec">1 number &amp; symbol</div>
-                    </div>
-
-                    <button type="submit" class="btn" id="resetBtn">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                        Update Password
-                    </button>
-                </form>
-
-            <?php endif; ?>
-
-            <div class="divider">OR</div>
-
-            <div class="auth-foot">
-                <a href="index.php">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                    Back to Sign In
-                </a>
             </div>
-
         </div>
+
     </div>
 </div>
 
