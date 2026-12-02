@@ -221,6 +221,20 @@ $error = flash_get('error');
         
         .btn-submit { width: 100%; padding: 0.85rem; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
         .btn-submit:hover { background: var(--sidebar-hover); transform: translateY(-1px); box-shadow: 0 4px 10px rgba(25, 0, 166, 0.2); }
+
+        /* DELETE CONFIRMATION MODAL */
+        .modal-card.delete-card { max-width: 440px; padding: 0; overflow: hidden; }
+        .delete-body { padding: 2rem 2rem 1.5rem; text-align: center; }
+        .delete-icon-wrap { width: 64px; height: 64px; margin: 0 auto 1.25rem; border-radius: 50%; background: #fee2e2; color: var(--danger); display: flex; align-items: center; justify-content: center; }
+        .delete-icon-wrap svg { width: 30px; height: 30px; }
+        .delete-body h2 { font-size: 1.25rem; font-weight: 800; color: var(--text-dark); margin-bottom: 0.5rem; }
+        .delete-body p { font-size: 0.9rem; color: var(--text-muted); line-height: 1.5; }
+        .delete-doc-name { display: block; margin-top: 0.75rem; padding: 0.6rem 1rem; background: #f8fafc; border: 1px solid var(--border-light); border-radius: 8px; font-weight: 700; font-size: 0.85rem; color: var(--text-dark); word-break: break-word; }
+        .delete-footer { padding: 1.25rem 2rem; border-top: 1px solid var(--border-light); background: #f8fafc; display: flex; justify-content: center; gap: 10px; }
+        .btn-cancel { background: white; color: var(--text-dark); border: 1px solid var(--border-light); padding: 0.75rem 1.25rem; border-radius: 8px; font-size: 0.9rem; font-weight: 600; font-family: inherit; cursor: pointer; }
+        .btn-cancel:hover { background: #f1f5f9; }
+        .btn-danger { background: var(--danger); color: white; padding: 0.75rem 1.25rem; border-radius: 8px; border: none; font-size: 0.9rem; font-weight: 600; cursor: pointer; box-shadow: 0 4px 6px rgba(239, 68, 68, 0.25); transition: all 0.2s; font-family: inherit; }
+        .btn-danger:hover { background: #dc2626; transform: translateY(-2px); }
     </style>
 </head>
 <body>
@@ -314,13 +328,13 @@ $error = flash_get('error');
                                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
                                         </button>
                                         
-                                        <form method="POST" action="" style="display:inline;" onsubmit="return confirm('WARNING: Are you sure you want to delete this category? If there are documents assigned to it, the deletion will fail to protect your data.');">
-                                            <input type="hidden" name="action" value="delete">
-                                            <input type="hidden" name="category_id" value="<?= $cat['id'] ?>">
-                                            <button type="submit" class="btn-action btn-delete" title="Delete Category">
-                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
-                                            </button>
-                                        </form>
+                                        <!-- Delete Icon Button (opens confirmation modal) -->
+                                        <button type="button" class="btn-action btn-delete" title="Delete Category"
+                                            data-id="<?= $cat['id'] ?>"
+                                            data-name="<?= e($cat['name']) ?>"
+                                            onclick="openDeleteModal(this)">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -357,6 +371,28 @@ $error = flash_get('error');
         </div>
     </div>
 
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteModal" class="modal">
+        <form method="POST" action="" class="modal-card delete-card">
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="category_id" id="delete_category_id" value="">
+
+            <div class="delete-body">
+                <div class="delete-icon-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                </div>
+                <h2>Delete Category?</h2>
+                <p>This will permanently delete this category. If there are documents assigned to it, the deletion will fail to protect your data.</p>
+                <span class="delete-doc-name" id="delete_category_name"></span>
+            </div>
+
+            <div class="delete-footer">
+                <button type="button" class="btn-cancel" onclick="closeDeleteModal()">Cancel</button>
+                <button type="submit" class="btn-danger">Yes, Delete</button>
+            </div>
+        </form>
+    </div>
+
     <script>
         function openAddModal() {
             document.getElementById('modalTitle').innerText = 'Add New Category';
@@ -375,14 +411,19 @@ $error = flash_get('error');
             document.getElementById('btnSubmit').innerText = 'Update Changes';
             document.getElementById('categoryModal').style.display = 'flex';
         }
-        
-        // Close modal when clicking outside
-        window.onclick = function(event) {
-            let modal = document.getElementById('categoryModal');
-            if (event.target == modal) { modal.style.display = "none"; }
+
+        // Delete Confirmation Modal Logic
+        function openDeleteModal(btn) {
+            document.getElementById('delete_category_id').value = btn.getAttribute('data-id');
+            document.getElementById('delete_category_name').textContent = btn.getAttribute('data-name');
+            document.getElementById('deleteModal').style.display = 'flex';
         }
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').style.display = 'none';
+        }
+        
+        // The forms close only with the X (or Cancel) button inside them: clicking the dark area outside does nothing.
     </script>
 
-<ElicitationsGroup></ElicitationsGroup>
 </body>
 </html>

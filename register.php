@@ -1,12 +1,96 @@
-
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/mailer.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 $pdo = get_db();
 
+/* ---------- Email OTP settings ---------- */
+const OTP_TTL = 600;             // a code is valid for 10 minutes
+const OTP_MAX_ATTEMPTS = 5;      // wrong guesses allowed per code
+const OTP_RESEND_COOLDOWN = 60;  // seconds the student must wait before a resend
+const OTP_MAX_RESENDS = 3;       // resends allowed per registration
+
+function generate_otp()
+{
+    return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+}
+
+function mask_email($email)
+{
+    $parts = explode('@', $email, 2);
+    $user = $parts[0];
+    $domain = $parts[1] ?? '';
+    return substr($user, 0, 2) . '***@' . $domain;
+}
+
+// Loads the pending registration (if any) that belongs to this browser session.
+function load_pending($pdo)
+{
+    if (empty($_SESSION['reg_verification_id'])) {
+        return null;
+    }
+    $stmt = $pdo->prepare("SELECT * FROM email_verifications WHERE id = ? LIMIT 1");
+    $stmt->execute([$_SESSION['reg_verification_id']]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$row) {
+        unset($_SESSION['reg_verification_id']);
+        return null;
+    }
+    return $row;
+}
+
+function clear_pending($pdo)
+{
+    if (!empty($_SESSION['reg_verification_id'])) {
+        $pdo->prepare("DELETE FROM email_verifications WHERE id = ?")
+            ->execute([$_SESSION['reg_verification_id']]);
+    }
+    unset($_SESSION['reg_verification_id']);
+}
+
+// Checks the submitted details against the official student whitelist.
+function check_whitelist($pdo, $data, $lock)
+{
+    $sql = "
+        SELECT id, student_id, firstname, lastname, course, is_registered
+        FROM student_whitelist
+        WHERE student_id = ?
+        LIMIT 1" . ($lock ? " FOR UPDATE" : "");
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$data['student_id']]);
+    $official = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$official) {
+        throw new Exception('Your Student ID is not found in the official student records.');
+    }
+
+    // Normalize names and course to avoid case-related mismatches.
+    if (
+        strtoupper(trim($data['first_name'])) !== strtoupper(trim($official['firstname'])) ||
+        strtoupper(trim($data['last_name'])) !== strtoupper(trim($official['lastname'])) ||
+        strtoupper(trim($data['course'])) !== strtoupper(trim($official['course']))
+    ) {
+        throw new Exception('Your name or course does not match the official student records. Please check your information.');
+    }
+
+    // Prevent a student from registering more than once.
+    if ((int) $official['is_registered'] === 1) {
+        throw new Exception('This Student ID has already been registered.');
+    }
+
+    return $official;
+}
+
 $error = '';
-$success = '';
+$notice = $_SESSION['reg_notice'] ?? '';
+unset($_SESSION['reg_notice']);
 
 $firstName = '';
 $lastName = '';
@@ -15,7 +99,24 @@ $course = '';
 $yearLevel = '';
 $studentId = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// "Use a different email" link: drop the pending registration and start over.
+if (isset($_GET['restart'])) {
+    clear_pending($pdo);
+    header('Location: register.php');
+    exit();
+}
+
+$pending = load_pending($pdo);
+$action = ($_SERVER['REQUEST_METHOD'] === 'POST') ? ($_POST['action'] ?? 'register') : '';
+
+/* =====================================================
+   STEP 1: validate the form, then email the OTP code
+   ===================================================== */
+if ($action === 'register') {
+
+    // Starting a fresh registration discards any older pending one.
+    clear_pending($pdo);
+    $pending = null;
 
     $firstName = trim($_POST['firstName'] ?? '');
     $lastName = trim($_POST['lastName'] ?? '');
@@ -57,132 +158,250 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
 
         try {
-            $pdo->beginTransaction();
-
-            // Check whether the email is already being used.
-            $emailCheck = $pdo->prepare(
-                "SELECT id FROM users WHERE email = ? LIMIT 1"
-            );
+            // The email must not already belong to an account.
+            $emailCheck = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
             $emailCheck->execute([$email]);
 
             if ($emailCheck->fetch()) {
                 throw new Exception('An account with this email address already exists.');
             }
 
-            // Lock the matching whitelist record during registration.
-            $checkStudent = $pdo->prepare("
-                SELECT id, student_id, firstname, lastname, course, is_registered
-                FROM student_whitelist
-                WHERE student_id = ?
-                LIMIT 1
-                FOR UPDATE
+            $data = [
+                'first_name'    => $firstName,
+                'last_name'     => $lastName,
+                'email'         => $email,
+                'course'        => $course,
+                'year_level'    => $yearLevel,
+                'student_id'    => $studentId,
+                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+            ];
+
+            // Check name / Student ID / course against the whitelist before sending any email.
+            check_whitelist($pdo, $data, false);
+
+            $otp = generate_otp();
+            $now = time();
+
+            // Housekeeping: remove old attempts for this email and stale expired rows.
+            $pdo->prepare("DELETE FROM email_verifications WHERE email = ? OR expires_at < ?")
+                ->execute([$email, $now - 86400]);
+
+            $insert = $pdo->prepare("
+                INSERT INTO email_verifications
+                    (email, otp_hash, payload, attempts, resend_count, last_sent_at, expires_at, created_at)
+                VALUES (?, ?, ?, 0, 0, ?, ?, ?)
             ");
-
-            $checkStudent->execute([$studentId]);
-            $officialStudent = $checkStudent->fetch(PDO::FETCH_ASSOC);
-
-            if (!$officialStudent) {
-                throw new Exception(
-                    'Your Student ID is not found in the official student records.'
-                );
-            }
-
-            // Normalize names and course to avoid case-related mismatches.
-            $submittedFirstName = strtoupper(trim($firstName));
-            $submittedLastName = strtoupper(trim($lastName));
-            $submittedCourse = strtoupper(trim($course));
-
-            $officialFirstName = strtoupper(trim($officialStudent['firstname']));
-            $officialLastName = strtoupper(trim($officialStudent['lastname']));
-            $officialCourse = strtoupper(trim($officialStudent['course']));
-
-            // Verify all submitted information against the whitelist.
-            if (
-                $submittedFirstName !== $officialFirstName ||
-                $submittedLastName !== $officialLastName ||
-                $submittedCourse !== $officialCourse
-            ) {
-                throw new Exception(
-                    'Your name or course does not match the official student records. Please check your information.'
-                );
-            }
-
-            // Prevent a student from registering more than once.
-            if ((int)$officialStudent['is_registered'] === 1) {
-                throw new Exception(
-                    'This Student ID has already been registered.'
-                );
-            }
-
-            // Hash the password before saving it.
-            $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
-
-            // Create the student account as active.
-            $insertUser = $pdo->prepare("
-                INSERT INTO users
-                (
-                    first_name,
-                    last_name,
-                    email,
-                    course,
-                    year_level,
-                    student_id,
-                    password,
-                    role,
-                    status
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'student', 'active')
-            ");
-
-            $insertUser->execute([
-                $firstName,
-                $lastName,
+            $insert->execute([
                 $email,
-                $course,
-                $yearLevel,
-                $studentId,
-                $hashedPassword
+                password_hash($otp, PASSWORD_DEFAULT),
+                json_encode($data),
+                $now,
+                $now + OTP_TTL,
+                $now
             ]);
+            $newId = (int) $pdo->lastInsertId();
 
-            // Mark the official student record as already registered.
-            $updateWhitelist = $pdo->prepare("
-                UPDATE student_whitelist
-                SET is_registered = 1
-                WHERE id = ?
-            ");
+            if (!send_otp_email($email, $firstName, $otp)) {
+                $pdo->prepare("DELETE FROM email_verifications WHERE id = ?")->execute([$newId]);
+                throw new Exception('We could not send the verification email. Please check your email address and try again.');
+            }
 
-            $updateWhitelist->execute([
-                $officialStudent['id']
-            ]);
+            $_SESSION['reg_verification_id'] = $newId;
+            $_SESSION['reg_notice'] = 'We sent a 6-digit code to ' . mask_email($email) . '.';
 
-            // Save both operations together.
-            $pdo->commit();
-
-            header('Location: index.php');
+            header('Location: register.php');
             exit();
 
-        } catch (Exception $e) {
-
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-
-            $error = $e->getMessage();
-
         } catch (PDOException $e) {
+            error_log($e->getMessage());
+            $error = 'A database error occurred. Please try again.';
 
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
+        } catch (Exception $e) {
+            $error = $e->getMessage();
+        }
+    }
+}
+
+/* =====================================================
+   STEP 2: check the code and create the account
+   ===================================================== */
+elseif ($action === 'verify') {
+
+    if (!$pending) {
+        $error = 'Your verification session has expired. Please register again.';
+
+    } elseif (time() > (int) $pending['expires_at']) {
+        $error = 'This code has expired. Please request a new one.';
+
+    } elseif ((int) $pending['attempts'] >= OTP_MAX_ATTEMPTS) {
+        $error = 'Too many incorrect attempts. Please request a new code.';
+
+    } else {
+
+        $code = preg_replace('/\D/', '', $_POST['otp'] ?? '');
+
+        if (strlen($code) !== 6 || !password_verify($code, $pending['otp_hash'])) {
+
+            $pdo->prepare("UPDATE email_verifications SET attempts = attempts + 1 WHERE id = ?")
+                ->execute([$pending['id']]);
+
+            $left = OTP_MAX_ATTEMPTS - ((int) $pending['attempts'] + 1);
+            $error = $left > 0
+                ? "Incorrect code. You have {$left} attempt" . ($left === 1 ? '' : 's') . ' left.'
+                : 'Too many incorrect attempts. Please request a new code.';
+
+        } else {
+
+            // Code is correct: create the account.
+            $data = json_decode($pending['payload'], true);
+
+            try {
+                if (!is_array($data)) {
+                    throw new Exception('Your registration data could not be read. Please register again.');
+                }
+
+                $pdo->beginTransaction();
+
+                $emailCheck = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+                $emailCheck->execute([$data['email']]);
+
+                if ($emailCheck->fetch()) {
+                    throw new Exception('An account with this email address already exists.');
+                }
+
+                // Lock the whitelist row and re-check it, since time has passed.
+                $official = check_whitelist($pdo, $data, true);
+
+                $insertUser = $pdo->prepare("
+                    INSERT INTO users
+                    (first_name, last_name, email, course, year_level, student_id, password, role, status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'student', 'active')
+                ");
+                $insertUser->execute([
+                    $data['first_name'],
+                    $data['last_name'],
+                    $data['email'],
+                    $data['course'],
+                    $data['year_level'],
+                    $data['student_id'],
+                    $data['password_hash']
+                ]);
+
+                $pdo->prepare("UPDATE student_whitelist SET is_registered = 1 WHERE id = ?")
+                    ->execute([$official['id']]);
+
+                $pdo->prepare("DELETE FROM email_verifications WHERE id = ?")
+                    ->execute([$pending['id']]);
+
+                $pdo->commit();
+
+                unset($_SESSION['reg_verification_id']);
+                header('Location: index.php');
+                exit();
+
+            } catch (PDOException $e) {
+
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+
+                if ($e->getCode() == '23000') {
+                    $error = 'This email address or Student ID is already associated with an account.';
+                } else {
+                    error_log($e->getMessage());
+                    $error = 'A database error occurred. Please try again.';
+                }
+
+                clear_pending($pdo);
+                $pending = null;
+
+            } catch (Exception $e) {
+
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+
+                $error = $e->getMessage();
+
+                // The pending registration can no longer succeed, so return to the form.
+                clear_pending($pdo);
+                $pending = null;
             }
 
-            if ($e->getCode() == '23000') {
-                $error = 'This email address or Student ID is already associated with an account.';
-            } else {
-                error_log($e->getMessage());
-                $error = 'A database error occurred. Please try again.';
+            if (is_array($data)) {
+                $firstName = $data['first_name'];
+                $lastName = $data['last_name'];
+                $email = $data['email'];
+                $course = $data['course'];
+                $yearLevel = $data['year_level'];
+                $studentId = $data['student_id'];
             }
         }
     }
+}
+
+/* =====================================================
+   RESEND: send a fresh code
+   ===================================================== */
+elseif ($action === 'resend') {
+
+    if (!$pending) {
+        $error = 'Your verification session has expired. Please register again.';
+
+    } elseif ((int) $pending['resend_count'] >= OTP_MAX_RESENDS) {
+        $error = 'You have reached the maximum number of resends. Please start over with "Use a different email".';
+
+    } else {
+
+        $wait = (int) $pending['last_sent_at'] + OTP_RESEND_COOLDOWN - time();
+        $data = json_decode($pending['payload'], true);
+
+        if ($wait > 0) {
+            $error = "Please wait {$wait} second" . ($wait === 1 ? '' : 's') . ' before requesting another code.';
+
+        } elseif (!is_array($data)) {
+            $error = 'Your registration data could not be read. Please register again.';
+
+        } else {
+            $otp = generate_otp();
+            $now = time();
+
+            if (!send_otp_email($pending['email'], $data['first_name'], $otp)) {
+                $error = 'We could not send the verification email. Please try again in a moment.';
+
+            } else {
+                $pdo->prepare("
+                    UPDATE email_verifications
+                    SET otp_hash = ?, attempts = 0, resend_count = resend_count + 1,
+                        last_sent_at = ?, expires_at = ?
+                    WHERE id = ?
+                ")->execute([
+                    password_hash($otp, PASSWORD_DEFAULT),
+                    $now,
+                    $now + OTP_TTL,
+                    $pending['id']
+                ]);
+
+                $_SESSION['reg_notice'] = 'A new code has been sent to ' . mask_email($pending['email']) . '.';
+                header('Location: register.php');
+                exit();
+            }
+        }
+    }
+}
+
+// Decide which screen to show.
+$pending = load_pending($pdo);
+$step = $pending ? 'verify' : 'form';
+
+$maskedEmail = '';
+$resendWait = 0;
+$resendsLeft = 0;
+
+if ($pending) {
+    $maskedEmail = mask_email($pending['email']);
+    $resendWait = max(0, (int) $pending['last_sent_at'] + OTP_RESEND_COOLDOWN - time());
+    $resendsLeft = OTP_MAX_RESENDS - (int) $pending['resend_count'];
 }
 ?>
 
@@ -228,28 +447,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             position: relative;
             min-height: 100vh;
             overflow: hidden;
-            background: var(--lavender);
+            background: linear-gradient(160deg, #2208c4 0%, #0f1fb4 50%, #06168f 100%);
+        }
+        /* thin light bar across the very top */
+        .page::before {
+            content: "";
+            position: absolute; top: 0; left: 0; right: 0; height: 4px; z-index: 4;
+            background: linear-gradient(90deg, #a5b4fc, #c7d2fe 60%, #818cf8);
         }
 
-        .stripe {
-            position: absolute;
-            inset: 0;
-            background: var(--deep);
-            clip-path: url(#arcStripe);
-            z-index: 0;
-        }
+        .stripe { display: none; }
 
         .hero {
             position: absolute;
             inset: 0;
             clip-path: url(#arc);
             background:
-                linear-gradient(
-                    100deg,
-                    rgba(30, 24, 112, 0.93),
-                    rgba(44, 38, 124, 0.86) 55%,
-                    rgba(64, 56, 146, 0.78)
-                ),
+                linear-gradient(100deg, rgba(48, 34, 168, 0.80) 0%, rgba(46, 34, 160, 0.74) 55%, rgba(42, 32, 150, 0.70) 100%),
                 url('assets/backgroundpic.png') center / cover no-repeat;
             z-index: 1;
         }
@@ -279,7 +493,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             right: 24px;
             width: 260px;
             height: 190px;
-            color: rgba(99,102,241,.22);
+            color: rgba(165,180,252,.35);
             z-index: 1;
         }
 
@@ -349,70 +563,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             letter-spacing: -2px;
             margin-bottom: 1.3rem;
         }
-
-        .main-title .grad {
-            color: #7777ff;
-        }
-
-        .description {
-            font-size: 1.02rem;
-            line-height: 1.65;
-            max-width: 460px;
-            color: rgba(255,255,255,.88);
-            margin-bottom: 2rem;
-        }
-
-        .features {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: .5rem;
-            width: min(100%, 460px);
-            padding: 1rem .5rem;
-            border: 1px solid rgba(255,255,255,.22);
-            border-radius: 14px;
-            background: rgba(255,255,255,.06);
-            backdrop-filter: blur(6px);
-        }
-
-        .feature {
-            display: flex;
-            align-items: center;
-            gap: .85rem;
-            padding: .5rem 1rem;
-        }
-
-        .feature + .feature {
-            border-top: 1px solid rgba(255,255,255,.18);
-        }
-
-        .feature .ico {
-            width: 46px;
-            height: 46px;
-            flex-shrink: 0;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(99,102,241,.22);
-            color: #b4b7ff;
-        }
-
-        .feature svg {
-            width: 24px;
-            height: 24px;
-        }
-
-        .feature strong {
-            display: block;
-            font-size: .9rem;
-            margin-bottom: 3px;
-        }
-
-        .feature span {
-            display: block;
-            font-size: .73rem;
-            color: rgba(255,255,255,.75);
-        }
+        .main-title .grad { color: var(--vivid); }
+        .description { font-size: 1.05rem; line-height: 1.65; max-width: 460px; color: rgba(255,255,255,.88); margin-bottom: 3rem; }
+        .features { display: grid; grid-template-columns: repeat(3, 1fr); width: min(100%, 780px); padding: 1.1rem 0.5rem; border: 1px solid rgba(255,255,255,.22); border-radius: 14px; background: rgba(255,255,255,.06); backdrop-filter: blur(6px); }
+        .feature { display: flex; align-items: center; gap: .85rem; padding: .25rem 1.1rem; }
+        .feature + .feature { border-left: 1px solid rgba(255,255,255,.18); }
+        .feature .ico { width: 52px; height: 52px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(99,102,241,.22); color: #8f93ff; }
+        .feature .ico svg { width: 26px; height: 26px; }
+        .feature strong { display: block; font-size: .92rem; font-weight: 700; color: #fff; margin-bottom: 3px; }
+        .feature span { display: block; font-size: .74rem; line-height: 1.45; color: rgba(255,255,255,.75); }
 
         .auth-card {
             background: #fff;
@@ -656,9 +815,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 padding: 1.5rem 2rem;
             }
 
-            .features {
-                display: none;
-            }
+            .features { grid-template-columns: 1fr; gap: .5rem; }
+            .feature + .feature { border-left: none; border-top: 1px solid rgba(255,255,255,.18); padding-top: .75rem; margin-top: .25rem; }
         }
 
         @media (max-width: 900px) {
@@ -666,7 +824,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 clip-path: none;
             }
 
-            .stripe,
             .dots-br {
                 display: none;
             }
@@ -697,6 +854,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 margin: 0 auto;
             }
 
+            .features { margin: 0 auto; text-align: left; }
             .main-title {
                 font-size: 3rem;
             }
@@ -732,6 +890,98 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 font-size: 2.5rem;
             }
         }
+
+        /* ---------- Email OTP verification ---------- */
+        .alert-info {
+            background: #eff6ff;
+            color: #1e40af;
+            border: 1px solid #dbeafe;
+        }
+
+        .otp-icon {
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            background: var(--primary-light);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: .2rem auto .9rem;
+        }
+
+        .otp-icon svg {
+            width: 28px;
+            height: 28px;
+        }
+
+        .otp-text {
+            text-align: center;
+            font-size: .85rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 1.2rem;
+        }
+
+        .otp-text strong {
+            color: var(--navy);
+        }
+
+        .otp-input {
+            height: 62px;
+            text-align: center;
+            font-size: 1.8rem;
+            font-weight: 800;
+            letter-spacing: .7rem;
+            padding-left: .7rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .otp-meta {
+            text-align: center;
+            font-size: .76rem;
+            color: var(--text-muted);
+            margin: .85rem 0 1.1rem;
+        }
+
+        .otp-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1.1rem;
+        }
+
+        .otp-actions a {
+            color: var(--text-muted);
+            font-size: .82rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .otp-actions a:hover {
+            color: var(--primary);
+            text-decoration: underline;
+        }
+
+        .link-btn {
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            font-size: .82rem;
+            font-weight: 700;
+            color: var(--vivid);
+            cursor: pointer;
+        }
+
+        .link-btn:hover:not(:disabled) {
+            text-decoration: underline;
+        }
+
+        .link-btn:disabled {
+            color: #a6aec4;
+            cursor: not-allowed;
+        }
     </style>
 </head>
 
@@ -740,7 +990,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
         <clipPath id="arc" clipPathUnits="objectBoundingBox">
-            <path d="M0,0 H0.763 C0.72,0.45 0.68,0.75 0.48,1 H0 Z"/>
+            <path d="M0,0 H0.67 C0.665,0.38 0.6,0.78 0.46,1 H0 Z"/>
         </clipPath>
 
         <clipPath id="arcStripe" clipPathUnits="objectBoundingBox">
@@ -801,10 +1051,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <img src="assets/logo1.png" alt="School Logo" class="school-logo">
 
                 <div>
-                    <h3>Create <span class="grad">Account</span></h3>
-                    <p>Register to access the repository</p>
+                    <?php if ($step === 'verify'): ?>
+                        <h3>Verify <span class="grad">Email</span></h3>
+                    <?php else: ?>
+                        <h3>Create <span class="grad">Account</span></h3>
+                    <?php endif; ?>
+                    <p><?= $step === 'verify' ? 'One last step to secure your account' : 'Register to access the repository' ?></p>
                 </div>
             </div>
+
+            <?php if (!empty($notice)): ?>
+                <div class="alert alert-info" role="status">
+                    <?= e($notice) ?>
+                </div>
+            <?php endif; ?>
 
             <?php if (!empty($error)): ?>
                 <div class="alert" role="alert">
@@ -812,7 +1072,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             <?php endif; ?>
 
+            <?php if ($step === 'form'): ?>
+
             <form method="POST" action="" id="registerForm">
+                <input type="hidden" name="action" value="register">
 
                 <!-- STUDENT PROFILE -->
                 <div class="form-section">
@@ -1036,6 +1299,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             </form>
 
+            <?php else: ?>
+
+            <!-- EMAIL OTP VERIFICATION -->
+            <div class="otp-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="4" width="20" height="16" rx="2"/>
+                    <path d="m22 7-10 6L2 7"/>
+                </svg>
+            </div>
+
+            <p class="otp-text">
+                Enter the 6-digit code we sent to
+                <strong><?= e($maskedEmail) ?></strong>.<br>
+                The code expires in <strong><?= (int) (OTP_TTL / 60) ?> minutes</strong>.
+            </p>
+
+            <form method="POST" action="" id="verifyForm" autocomplete="off">
+                <input type="hidden" name="action" value="verify">
+
+                <div class="field">
+                    <label for="otp">Verification Code</label>
+                    <input
+                        type="text"
+                        class="input otp-input"
+                        id="otp"
+                        name="otp"
+                        inputmode="numeric"
+                        pattern="\d{6}"
+                        maxlength="6"
+                        placeholder="&bull;&bull;&bull;&bull;&bull;&bull;"
+                        autocomplete="one-time-code"
+                        autofocus
+                        required
+                    >
+                </div>
+
+                <p class="otp-meta">Didn't receive it? Check your spam or junk folder.</p>
+
+                <button type="submit" class="btn" id="verifyBtn">
+                    Verify &amp; Create Account
+
+                    <svg width="18" height="18" viewBox="0 0 24 24"
+                         fill="none" stroke="currentColor"
+                         stroke-width="2.2" stroke-linecap="round"
+                         stroke-linejoin="round">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                        <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                </button>
+            </form>
+
+            <div class="otp-actions">
+                <form method="POST" action="" style="margin:0;">
+                    <input type="hidden" name="action" value="resend">
+                    <button type="submit" class="link-btn" id="resendBtn"
+                            data-wait="<?= (int) $resendWait ?>"
+                            <?= $resendsLeft <= 0 ? 'disabled' : '' ?>>
+                        Resend code
+                    </button>
+                </form>
+
+                <a href="register.php?restart=1">Use a different email</a>
+            </div>
+
+            <?php endif; ?>
+
             <p class="auth-foot">
                 Already have an account?
                 <a href="index.php">Sign In</a>
@@ -1047,55 +1376,112 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </div>
 
 <script>
-    // Automatically format the ACLC Student ID.
+(function () {
+
+    // ----- Registration form (step 1) -----
     const studentIdInput = document.getElementById('studentId');
 
-    studentIdInput.addEventListener('input', function () {
+    if (studentIdInput) {
+        // Automatically format the ACLC Student ID.
+        studentIdInput.addEventListener('input', function () {
 
-        let raw = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            let raw = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-        let formatted = '';
+            let formatted = '';
 
-        if (raw.length > 0) formatted += raw.substring(0, 3);
-        if (raw.length > 3) formatted += '-' + raw.substring(3, 5);
-        if (raw.length > 5) formatted += '-' + raw.substring(5, 9);
-        if (raw.length > 9) formatted += '-' + raw.substring(9, 15);
+            if (raw.length > 0) formatted += raw.substring(0, 3);
+            if (raw.length > 3) formatted += '-' + raw.substring(3, 5);
+            if (raw.length > 5) formatted += '-' + raw.substring(5, 9);
+            if (raw.length > 9) formatted += '-' + raw.substring(9, 15);
 
-        this.value = formatted;
-    });
+            this.value = formatted;
+        });
+    }
 
-    // Live password requirement indicators.
     const passwordInput = document.getElementById('password');
 
-    const requirements = {
-        length: document.getElementById('req-length'),
-        upper: document.getElementById('req-upper'),
-        lower: document.getElementById('req-lower'),
-        numberSymbol: document.getElementById('req-num-spec')
-    };
+    if (passwordInput) {
+        // Live password requirement indicators.
+        const requirements = {
+            length: document.getElementById('req-length'),
+            upper: document.getElementById('req-upper'),
+            lower: document.getElementById('req-lower'),
+            numberSymbol: document.getElementById('req-num-spec')
+        };
 
-    passwordInput.addEventListener('input', function () {
+        passwordInput.addEventListener('input', function () {
 
-        const value = this.value;
+            const value = this.value;
 
-        requirements.length.classList.toggle('met', value.length >= 8);
-        requirements.upper.classList.toggle('met', /[A-Z]/.test(value));
-        requirements.lower.classList.toggle('met', /[a-z]/.test(value));
+            requirements.length.classList.toggle('met', value.length >= 8);
+            requirements.upper.classList.toggle('met', /[A-Z]/.test(value));
+            requirements.lower.classList.toggle('met', /[a-z]/.test(value));
 
-        requirements.numberSymbol.classList.toggle(
-            'met',
-            /\d/.test(value) && /[\W_]/.test(value)
-        );
-    });
+            requirements.numberSymbol.classList.toggle(
+                'met',
+                /\d/.test(value) && /[\W_]/.test(value)
+            );
+        });
+    }
 
-    // Prevent accidental repeated submission.
-    document.getElementById('registerForm').addEventListener('submit', function () {
+    const registerForm = document.getElementById('registerForm');
 
-        const button = document.getElementById('submitBtn');
+    if (registerForm) {
+        // Prevent accidental repeated submission.
+        registerForm.addEventListener('submit', function () {
 
-        button.disabled = true;
-        button.textContent = 'Verifying Student Information...';
-    });
+            const button = document.getElementById('submitBtn');
+
+            button.disabled = true;
+            button.textContent = 'Verifying Student Information...';
+        });
+    }
+
+    // ----- OTP verification (step 2) -----
+    const otpInput = document.getElementById('otp');
+
+    if (otpInput) {
+        // Digits only.
+        otpInput.addEventListener('input', function () {
+            this.value = this.value.replace(/\D/g, '').substring(0, 6);
+        });
+
+        const verifyForm = document.getElementById('verifyForm');
+
+        verifyForm.addEventListener('submit', function () {
+            const button = document.getElementById('verifyBtn');
+
+            button.disabled = true;
+            button.textContent = 'Verifying...';
+        });
+    }
+
+    // Resend button cooldown timer.
+    const resendBtn = document.getElementById('resendBtn');
+
+    if (resendBtn && !resendBtn.disabled) {
+        let wait = parseInt(resendBtn.dataset.wait, 10) || 0;
+
+        if (wait > 0) {
+            resendBtn.disabled = true;
+
+            const timer = setInterval(function () {
+                wait--;
+
+                if (wait <= 0) {
+                    clearInterval(timer);
+                    resendBtn.disabled = false;
+                    resendBtn.textContent = 'Resend code';
+                } else {
+                    resendBtn.textContent = 'Resend code in ' + wait + 's';
+                }
+            }, 1000);
+
+            resendBtn.textContent = 'Resend code in ' + wait + 's';
+        }
+    }
+
+})();
 </script>
 
 </body>

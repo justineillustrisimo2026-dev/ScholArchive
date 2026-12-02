@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     $reset->execute([$user['id']]);
 
                     if ($user['role'] === 'student' && $user['status'] !== 'active') {
-                        $error = "Your account is pending admin approval. Please check back later.";
+                        $error = "Your account has been suspended.";
                     } else {
                         $_SESSION['user_id'] = $user['id'];
 
@@ -122,17 +122,17 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             position: relative;
             min-height: 100vh;
             overflow: hidden;
-            background: var(--lavender);
+            background: linear-gradient(160deg, #2208c4 0%, #0f1fb4 50%, #06168f 100%);
+        }
+        /* thin light bar across the very top */
+        .page::before {
+            content: "";
+            position: absolute; top: 0; left: 0; right: 0; height: 4px; z-index: 4;
+            background: linear-gradient(90deg, #a5b4fc, #c7d2fe 60%, #818cf8);
         }
 
         /* Deep blue stripe that follows the curve */
-        .stripe {
-            position: absolute;
-            inset: 0;
-            background: var(--deep);
-            clip-path: url(#arcStripe);
-            z-index: 0;
-        }
+        .stripe { display: none; }
 
         /* Dark photo panel with curved right edge */
         .hero {
@@ -140,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             inset: 0;
             clip-path: url(#arc);
             background:
-                linear-gradient(100deg,  rgba(30, 24, 112, 0.93) 0%, rgba(44, 38, 124, 0.86) 55%, rgba(64, 56, 146, 0.78) 100%),
+                linear-gradient(100deg, rgba(48, 34, 168, 0.80) 0%, rgba(46, 34, 160, 0.74) 55%, rgba(42, 32, 150, 0.70) 100%),
                 url('assets/backgroundpic.png') center / cover no-repeat;
             z-index: 1;
         }
@@ -153,7 +153,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             background-size: 22px 22px;
         }
         .dots-tl { top: 24px; left: 24px; width: 210px; height: 170px; color: rgba(255, 255, 255, 0.28); z-index: 2; }
-        .dots-br { bottom: 24px; right: 24px; width: 260px; height: 190px; color: rgba(99, 102, 241, 0.22); z-index: 1; }
+        .dots-br { bottom: 24px; right: 24px; width: 260px; height: 190px; color: rgba(165, 180, 252, 0.35); z-index: 1; }
 
         /* ---------- Layout grid ---------- */
         .stage {
@@ -290,7 +290,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
         @media (max-width: 960px) {
             .hero { clip-path: none; }
-            .stripe, .dots-br { display: none; }
+            .dots-br { display: none; }
             .stage { grid-template-columns: 1fr; max-width: 560px; margin: 0 auto; padding: 2.5rem 1.25rem; gap: 2.5rem; }
             .left-text { text-align: center; }
             .top-brand { justify-content: center; text-align: left; }
@@ -307,7 +307,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <defs>
         <clipPath id="arc" clipPathUnits="objectBoundingBox">
-            <path d="M0,0 H0.763 C0.72,0.45 0.68,0.75 0.48,1 H0 Z"/>
+            <path d="M0,0 H0.67 C0.665,0.38 0.6,0.78 0.46,1 H0 Z"/>
         </clipPath>
         <clipPath id="arcStripe" clipPathUnits="objectBoundingBox">
             <path d="M0,0 H0.79 C0.745,0.45 0.705,0.76 0.505,1 H0 Z"/>
@@ -402,7 +402,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
                 <button type="submit" class="btn">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="13 5 20 12 13 19"/></svg>
-                    Sign In to Dashboard
+                    Sign In
                 </button>
             </form>
 

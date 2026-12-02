@@ -11,6 +11,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     $userId = (int)($_POST['user_id'] ?? 0);
 
+    // Keep the admin on the same filter/search/sort after any action
+    $qs = $_SERVER['QUERY_STRING'] ?? '';
+    $backUrl = 'users.php' . ($qs !== '' ? '?' . $qs : '');
+
     // Edit User Action
     if ($action === 'edit' && $userId > 0) {
         $firstName = trim($_POST['first_name'] ?? '');
@@ -27,21 +31,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             flash_set('error', 'Required fields cannot be empty.');
         }
-        header('Location: users.php');
+        header('Location: ' . $backUrl);
         exit;
     }
 
     // Toggle Suspend / Activate Action
     if ($action === 'toggle_status' && $userId > 0) {
-        $currentStatus = $_POST['current_status'] ?? 'active';
-        $newStatus = ($currentStatus === 'active') ? 'suspended' : 'active';
-        
-        $stmt = $pdo->prepare("UPDATE users SET status=? WHERE id=?");
-        $stmt->execute([$newStatus, $userId]);
-        
-        $actionWord = ($newStatus === 'active') ? 'reactivated' : 'suspended';
-        flash_set('success', "Student account has been successfully {$actionWord}.");
-        header('Location: users.php');
+        // Read the real status from the database (don't trust the form)
+        $q = $pdo->prepare("SELECT status FROM users WHERE id=? AND role='student'");
+        $q->execute([$userId]);
+        $current = $q->fetchColumn();
+
+        if ($current === false) {
+            flash_set('error', 'Student account not found.');
+        } else {
+            $newStatus = ($current === 'active') ? 'suspended' : 'active';
+            $pdo->prepare("UPDATE users SET status=? WHERE id=?")->execute([$newStatus, $userId]);
+
+            // Verify the DB really stored it (catches an ENUM column without 'suspended')
+            $q->execute([$userId]);
+            if ($q->fetchColumn() !== $newStatus) {
+                $pdo->prepare("UPDATE users SET status=? WHERE id=?")->execute([$current, $userId]);
+                flash_set('error', "Could not set status to '{$newStatus}'. Make sure the users.status column allows this value.");
+            } else {
+                $actionWord = ($newStatus === 'active') ? 'reactivated' : 'suspended';
+                flash_set('success', "Student account has been successfully {$actionWord}.");
+            }
+        }
+        header('Location: ' . $backUrl);
         exit;
     }
 
@@ -50,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $pdo->prepare("DELETE FROM users WHERE id=?");
         $stmt->execute([$userId]);
         flash_set('success', 'Student account permanently deleted from the database.');
-        header('Location: users.php');
+        header('Location: ' . $backUrl);
         exit;
     }
 }
@@ -272,22 +289,24 @@ if (!function_exists('users_ago')) {
         .student-name-link:hover { text-decoration: underline; color: var(--primary-hover); }
         .student-email { font-size: 0.75rem; color: var(--text-muted); }
 
-        /* Status Pill (NO DOT) */
+        /* Status Pill */
         .status-pill { display: inline-flex; align-items: center; justify-content: center; padding: 6px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
         .status-active { background: #dcfce7; color: #16a34a; border: 1px solid #bbf7d0;}
         .status-suspended { background: #ffedd5; color: #c2410c; border: 1px solid #fed7aa;}
 
-        /* INLINE ICON ACTION BAR */
+        /* Action buttons (words, styled as real buttons) */
         .actions-cell { text-align: right; }
-        .icon-action-bar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-        
-        .btn-icon-action { width: 34px; height: 34px; border-radius: 8px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; color: var(--text-muted); }
-        .btn-icon-action svg { width: 18px; height: 18px; }
-        
-        .btn-edit:hover { background: #e0e7ff; color: #4f46e5; }
-        .btn-suspend:hover { background: #ffedd5; color: #ea580c; }
-        .btn-activate:hover { background: #dcfce7; color: #16a34a; }
-        .btn-delete:hover { background: #fee2e2; color: #dc2626; }
+        .action-bar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+        .action-bar form { margin: 0; }
+        .act { font-family: inherit; font-size: 0.8rem; font-weight: 600; padding: 7px 14px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+        .act-edit { background: #e0e7ff; color: #3730a3; border-color: #c7d2fe; }
+        .act-edit:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .act-activate { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+        .act-activate:hover { background: #16a34a; color: #fff; border-color: #16a34a; }
+        .act-suspend { background: #ffedd5; color: #c2410c; border-color: #fed7aa; }
+        .act-suspend:hover { background: #ea580c; color: #fff; border-color: #ea580c; }
+        .act-delete { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+        .act-delete:hover { background: #dc2626; color: #fff; border-color: #dc2626; }
 
         .empty-state { text-align: center; padding: 5rem 2rem; color: var(--text-muted); }
         .empty-state svg { color: #cbd5e1; margin-bottom: 1rem; }
@@ -370,16 +389,6 @@ if (!function_exists('users_ago')) {
            ===================================================== */
         .header-top { align-items: center; }
 
-        /* Overview cards */
-        .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
-        .stat-card { background: var(--white); border: 1px solid var(--border-light); border-radius: 14px; padding: 1.1rem 1.25rem; display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; box-shadow: 0 4px 15px rgba(0,0,0,0.03); transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s; }
-        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(25, 0, 166, 0.10); border-color: #c7d2fe; }
-        .stat-card.current { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
-        .stat-icon { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-        .stat-icon svg { width: 22px; height: 22px; }
-        .stat-num { font-size: 1.6rem; font-weight: 800; line-height: 1; color: var(--text-dark); }
-        .stat-label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-top: 5px; }
-
         /* Filter card */
         .filter-card { border-radius: 16px; }
         .search-input { height: 46px; border-radius: 10px; }
@@ -399,9 +408,6 @@ if (!function_exists('users_ago')) {
 
         .status-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 7px; }
 
-        .btn-view:hover { background: #e0f2fe; color: #0284c7; }
-        .btn-icon-action { position: relative; }
-
         .table-foot { padding: 0.9rem 1.5rem; border-top: 1px solid var(--border-light); background: #fbfbfe; font-size: 0.8rem; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
         .table-foot strong { color: var(--text-dark); }
 
@@ -411,8 +417,6 @@ if (!function_exists('users_ago')) {
         .vc-avatar { position: relative; overflow: hidden; }
         .vc-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
         .view-footer { padding: 1rem 1.5rem; border-top: 1px solid var(--border-light); background: var(--white); display: flex; justify-content: flex-end; gap: 10px; flex-shrink: 0; }
-
-        @media (max-width: 1100px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
     </style>
 </head>
 <body>
@@ -590,14 +594,10 @@ if (!function_exists('users_ago')) {
                                     </td>
                                     
                                     <td class="actions-cell">
-                                        <!-- INLINE ICON ACTION BAR -->
-                                        <div class="icon-action-bar">
+                                        <div class="action-bar">
 
-                                            <!-- View Profile Icon -->
-                                            
-                                            
-                                            <!-- Edit Account Icon -->
-                                            <button type="button" class="btn-icon-action btn-edit" title="Edit Student Profile"
+                                            <!-- Edit -->
+                                            <button type="button" class="act act-edit" title="Edit student profile"
                                                 data-id="<?= $user['id'] ?>"
                                                 data-first="<?= e($user['first_name']) ?>"
                                                 data-last="<?= e($user['last_name']) ?>"
@@ -605,34 +605,26 @@ if (!function_exists('users_ago')) {
                                                 data-sid="<?= e($user['student_id']) ?>"
                                                 data-course="<?= e($user['course']) ?>"
                                                 data-year="<?= e($user['year_level']) ?>"
-                                                onclick="openEditModal(this)">
-                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                                            </button>
+                                                onclick="openEditModal(this)">Edit</button>
                                             
-                                            <!-- Suspend / Activate Toggle Icon -->
-                                            <form method="POST" action="" style="margin:0;">
+                                            <!-- Suspend / Unsuspend -->
+                                            <form method="POST" action="">
                                                 <input type="hidden" name="action" value="toggle_status">
                                                 <input type="hidden" name="user_id" value="<?= $user['id'] ?>">
                                                 <input type="hidden" name="current_status" value="<?= e($user['status']) ?>">
                                                 
                                                 <?php if ($user['status'] === 'active'): ?>
-                                                    <button type="submit" class="btn-icon-action btn-suspend" title="Suspend User Access" onclick="return confirm('Suspend this user account? They will not be able to log in.');">
-                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-                                                    </button>
+                                                    <button type="submit" class="act act-suspend" title="Suspend user access" onclick="return confirm('Suspend this user account? They will not be able to log in.');">Suspend</button>
                                                 <?php else: ?>
-                                                    <button type="submit" class="btn-icon-action btn-activate" title="Reactivate User" onclick="return confirm('Restore access for this user?');">
-                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
-                                                    </button>
+                                                    <button type="submit" class="act act-activate" title="Restore user access" onclick="return confirm('Restore access for this user?');">Unsuspend</button>
                                                 <?php endif; ?>
                                             </form>
 
-                                            <!-- Delete Icon -->
-                                            <form method="POST" action="" style="margin:0;">
+                                            <!-- Delete -->
+                                            <form method="POST" action="">
                                                 <input type="hidden" name="action" value="delete">
                                                 <input type="hidden" name="user_id" value="<?= $user['id'] ?>">
-                                                <button type="submit" class="btn-icon-action btn-delete" title="Permanently Delete Account" onclick="return confirm('WARNING: Are you sure you want to permanently delete this account? All associated data will be removed.');">
-                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                                                </button>
+                                                <button type="submit" class="act act-delete" title="Permanently delete account" onclick="return confirm('WARNING: Are you sure you want to permanently delete this account? All associated data will be removed.');">Delete</button>
                                             </form>
                                             
                                         </div>
@@ -892,14 +884,8 @@ if (!function_exists('users_ago')) {
             document.body.style.overflow = '';
         }
 
-        window.addEventListener('click', function(e) {
-            if (e.target === editModal) { closeEditModal(); }
-            if (e.target === viewModal) { closeViewModal(); }
-        });
-
-        window.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') { closeViewModal(); closeEditModal(); }
-        });
+        // The View and Edit windows close only with the X (or Close/Cancel) button inside them:
+        // clicking the dark area outside, or pressing Esc, does nothing.
     </script>
 </body>
 </html>

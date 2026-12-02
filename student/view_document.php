@@ -279,6 +279,9 @@ $error = flash_get('error');
         .pdf-missing h3 { font-size: 1.25rem; font-weight: 800; color: var(--navy); margin-bottom: 8px; }
         .pdf-missing p { font-size: 0.95rem; color: var(--text-muted); max-width: 420px; line-height: 1.6; }
 
+        /* ---------- Footer strip (same as the dashboard) ---------- */
+        .footer-strip { background: var(--navy); color: rgba(255,255,255,0.85); text-align: center; padding: 1.5rem; font-size: 0.88rem; font-weight: 500; margin-top: auto; }
+
         /* ---------- Responsive ---------- */
         @media (max-width: 1300px) { .hero-bg .deco-ico { display: none; } }
         @media (max-width: 1100px) {
@@ -306,7 +309,7 @@ $error = flash_get('error');
             .pdf-viewer-container { min-height: 520px; }
         }
         /* ===== Back to top ===== */
-        .back-top { position: fixed; right: 26px; bottom: 26px; width: 48px; height: 48px; border: none; border-radius: 50%; background: linear-gradient(90deg, #3b82f6, #7c3aed); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 26px rgba(91,70,230,0.4); opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity 0.25s, transform 0.25s, visibility 0.25s; z-index: 900; }
+        .back-top { position: fixed; right: 26px; bottom: 26px; width: 48px; height: 48px; border: none; border-radius: 50%; background: linear-gradient(90deg,  #1a01b6, #1a01b6); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 26px rgba(91,70,230,0.4); opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity 0.25s, transform 0.25s, visibility 0.25s; z-index: 900; }
         .back-top.show { opacity: 1; visibility: visible; transform: translateY(0); }
         .back-top:hover { transform: translateY(-3px); }
     </style>
@@ -534,6 +537,11 @@ $error = flash_get('error');
 
         </div>
     </main>
+
+    <!-- Footer Strip -->
+    <footer class="footer-strip">
+        &copy; <?= date('Y') ?> ACLC College of Mandaue. All rights reserved.
+    </footer>
 
     <!-- DROPDOWN, NOTIFICATION & UI SCRIPT -->
     <script>

@@ -295,7 +295,8 @@ if ($sortOrder !== 'newest') $chips[] = ['label' => $sortLabels[$sortOrder] ?? $
         .btn-soft { display: inline-flex; align-items: center; gap: 8px; background: #eceeff; color: var(--primary); text-decoration: none; padding: 0.85rem 2rem; border-radius: 999px; font-weight: 700; font-size: 0.93rem; transition: background 0.2s; }
         .btn-soft:hover { background: #dfe3ff; }
 
-        .site-footer { text-align: center; padding: 1.5rem 1rem 2.5rem; font-size: 0.82rem; color: var(--text-muted); }
+        /* ---------- Footer strip (same as the Home page) ---------- */
+        .footer-strip { background: var(--navy); color: rgba(255,255,255,0.85); text-align: center; padding: 1.5rem; font-size: 0.88rem; font-weight: 500; margin-top: auto; }
 
         @media (max-width: 1300px) { .hero-bg .deco-ico { display: none; } }
         @media (max-width: 1100px) {
@@ -623,7 +624,11 @@ if ($sortOrder !== 'newest') $chips[] = ['label' => $sortLabels[$sortOrder] ?? $
     </div>
 
     <div class="toast" id="toast"></div>
-    <div class="site-footer">&copy; <?= date('Y') ?> ScholArchive &middot; ACLC College of Mandaue</div>
+
+    <!-- Footer Strip -->
+    <footer class="footer-strip">
+        © <?= date('Y') ?> ACLC College of Mandaue. All rights reserved.
+    </footer>
 
     <script>
         // ---------- Dropdowns & notifications ----------

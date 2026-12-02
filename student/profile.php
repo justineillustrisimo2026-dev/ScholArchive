@@ -312,7 +312,7 @@ $hasPhoto = !empty($student['selfie']) && file_exists(__DIR__ . '/../uploads/' .
         .alert-success { color: #065f46; border: 1px solid #a7f3d0; border-left: 6px solid #10b981; }
         .alert-error { color: #991b1b; border: 1px solid #fecaca; border-left: 6px solid #ef4444; }
 
-        .site-footer { text-align: center; padding: 1.5rem 1rem 2.5rem; font-size: 0.82rem; color: var(--text-muted); }
+        .footer-strip { background: var(--navy); color: rgba(255,255,255,0.85); text-align: center; padding: 1.5rem; font-size: 0.88rem; font-weight: 500; margin-top: auto; }
 
         /* ---------- Profile layout ---------- */
         .main-content { padding: 2.5rem 4rem 2rem; max-width: 1400px; margin: 0 auto; width: 100%; flex: 1; display: flex; flex-direction: column; }
@@ -482,7 +482,7 @@ $hasPhoto = !empty($student['selfie']) && file_exists(__DIR__ . '/../uploads/' .
         @media (max-width: 560px) { .pm-options { grid-template-columns: 1fr; } }
 
         /* ===== Back to top ===== */
-        .back-top { position: fixed; right: 26px; bottom: 26px; width: 48px; height: 48px; border: none; border-radius: 50%; background: linear-gradient(90deg, #3b82f6, #7c3aed); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 26px rgba(91,70,230,0.4); opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity 0.25s, transform 0.25s, visibility 0.25s; z-index: 900; }
+        .back-top { position: fixed; right: 26px; bottom: 26px; width: 48px; height: 48px; border: none; border-radius: 50%; background: linear-gradient(90deg, #1a01b6, #1a01b6); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 26px rgba(91,70,230,0.4); opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity 0.25s, transform 0.25s, visibility 0.25s; z-index: 900; }
         .back-top.show { opacity: 1; visibility: visible; transform: translateY(0); }
         .back-top:hover { transform: translateY(-3px); }
     </style>
@@ -837,7 +837,9 @@ $hasPhoto = !empty($student['selfie']) && file_exists(__DIR__ . '/../uploads/' .
         </div>
     </main>
 
-    <div class="site-footer">&copy; <?= date('Y') ?> ScholArchive &middot; ACLC College of Mandaue</div>
+    <footer class="footer-strip">
+        &copy; <?= date('Y') ?> ACLC College of Mandaue. All rights reserved.
+    </footer>
 
     <?php if ($hasPhoto): ?>
     <form id="removeAvatarForm" action="profile.php" method="POST" hidden>

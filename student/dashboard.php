@@ -123,6 +123,8 @@ $years = range($currentYear + 1, 2010);
     <style>
         :root {
             --navy: #0d0a4a;
+            --btn-blue: #1a01b6;        /* Submit Research buttons: change this one line to recolor them */
+            --btn-blue-hover: #2300ff;  /* color when hovering */
             --primary: #2a1fc4;
             --primary-hover: #1f16a0;
             --primary-light: #e0e7ff;
@@ -144,7 +146,7 @@ $years = range($currentYear + 1, 2010);
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html { scroll-behavior: smooth; }
-        body { font-family: var(--font-family); background: var(--bg-light); color: var(--text-dark); overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+        body { font-family: var(--font-family); background: var(--bg-light); color: var(--text-dark); overflow-x: hidden; display: flex; flex-direction: column; min-height: 100vh; -webkit-font-smoothing: antialiased; }
         ::selection { background: #c7d2fe; }
 
         /* ---------- Animations ---------- */
@@ -247,8 +249,8 @@ $years = range($currentYear + 1, 2010);
         .search-input { border: none; flex: 1; min-width: 0; font-size: 1rem; font-family: inherit; color: var(--text-dark); outline: none; background: transparent; }
         .btn-search { background: #1a0b9a; color: #fff; border: none; padding: 0.85rem 2.4rem; border-radius: 999px; font-weight: 700; font-size: 0.92rem; cursor: pointer; transition: background 0.2s, transform 0.15s; font-family: inherit; }
         .btn-search:hover { background: #12066f; transform: scale(1.03); }
-        .btn-submit-hero { background: #2f6bf0; color: #fff; border: none; padding: 1rem 1.9rem; border-radius: 999px; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, background 0.15s; display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 22px rgba(47, 107, 240, 0.45); font-family: inherit; white-space: nowrap; flex-shrink: 0; }
-        .btn-submit-hero:hover { background: #2559d1; transform: translateY(-2px); box-shadow: 0 14px 28px rgba(47, 107, 240, 0.55); }
+        .btn-submit-hero { background: var(--btn-blue); color: #fff; border: none; padding: 1rem 1.9rem; border-radius: 999px; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, background 0.15s; display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 22px rgba(26, 1, 182, 0.40); font-family: inherit; white-space: nowrap; flex-shrink: 0; }
+        .btn-submit-hero:hover { background: var(--btn-blue-hover); transform: translateY(-2px); box-shadow: 0 14px 28px rgba(35, 0, 255, 0.45); }
 
         .category-shortcuts { display: flex; flex-wrap: nowrap; gap: 10px; margin: 1.7rem -0.9rem 0; }
         .shortcut-pill { flex: 1 1 auto; text-align: center; background: rgba(255,255,255,0.14); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.30); color: #fff; padding: 9px 18px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background 0.2s, transform 0.2s; }
@@ -300,7 +302,8 @@ $years = range($currentYear + 1, 2010);
         .empty-state { grid-column: 1 / -1; background: #fff; border: 1.5px dashed #c7cde0; border-radius: 22px; padding: 3rem 2rem; text-align: center; color: var(--text-muted); font-size: 0.95rem; display: flex; flex-direction: column; align-items: center; gap: 1rem; box-shadow: var(--shadow-sm); }
         .empty-icon { width: 70px; height: 70px; background: #eceeff; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary); animation: float 5s ease-in-out infinite; }
 
-        .site-footer { text-align: center; padding: 1.5rem 1rem 2.5rem; font-size: 0.82rem; color: var(--text-muted); }
+        /* ---------- Footer strip (same as the About page) ---------- */
+        .footer-strip { background: var(--navy); color: rgba(255,255,255,0.85); text-align: center; padding: 1.5rem; font-size: 0.88rem; font-weight: 500; margin-top: auto; }
 
         /* ---------- Upload modal ---------- */
         .modal-overlay { position: fixed; inset: 0; background: rgba(13, 10, 74, 0.65); backdrop-filter: blur(6px); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 1rem; opacity: 0; transition: opacity 0.3s ease; }
@@ -330,8 +333,8 @@ $years = range($currentYear + 1, 2010);
         .modal-footer { padding: 1.3rem 2.2rem; border-top: 1px solid var(--border-light); background: #fbfbfe; display: flex; justify-content: flex-end; gap: 12px; }
         .btn-cancel { background: #eceeff; color: var(--primary); border: none; padding: 0.8rem 1.6rem; border-radius: 999px; font-weight: 700; cursor: pointer; transition: background 0.2s; font-family: inherit; }
         .btn-cancel:hover { background: #dfe3ff; }
-        .btn-submit-form { background: var(--grad); color: #fff; border: none; padding: 0.8rem 2.1rem; border-radius: 999px; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; box-shadow: 0 10px 22px rgba(91, 70, 230, 0.32); font-family: inherit; }
-        .btn-submit-form:hover { transform: translateY(-2px); box-shadow: 0 14px 28px rgba(91, 70, 230, 0.42); }
+        .btn-submit-form { background: var(--btn-blue); color: #fff; border: none; padding: 0.8rem 2.1rem; border-radius: 999px; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; box-shadow: 0 10px 22px rgba(26, 1, 182, 0.32); font-family: inherit; }
+        .btn-submit-form:hover { background: var(--btn-blue-hover); transform: translateY(-2px); box-shadow: 0 14px 28px rgba(35, 0, 255, 0.40); }
 
         /* ---------- Responsive ---------- */
         @media (max-width: 1300px) { .hero-bg .deco-ico { display: none; } }
@@ -627,7 +630,10 @@ $years = range($currentYear + 1, 2010);
 
     </div>
 
-    <div class="site-footer">&copy; <?= date('Y') ?> ScholArchive &middot; ACLC College of Mandaue</div>
+    <!-- Footer Strip -->
+    <footer class="footer-strip">
+        © <?= date('Y') ?> ACLC College of Mandaue. All rights reserved.
+    </footer>
 
     <!-- SUBMIT RESEARCH MODAL OVERLAY -->
     <div id="uploadModal" class="modal-overlay">
@@ -781,12 +787,8 @@ $years = range($currentYear + 1, 2010);
             modal.classList.remove('active');
             document.body.style.overflow = '';
         }
-        modal.addEventListener('click', function(e) {
-            if (e.target === modal) closeUploadModal();
-        });
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape' && modal.classList.contains('active')) closeUploadModal();
-        });
+        // The form closes only with the X (or Cancel) button inside it:
+        // clicking the dark area outside, or pressing Esc, does nothing.
 
         function updateFileName(input) {
             const display = document.getElementById('fileNameDisplay');

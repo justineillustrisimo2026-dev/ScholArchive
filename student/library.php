@@ -145,7 +145,7 @@ if ($sortOrder !== 'newest')  $chips[] = ['label' => $sortLabels[$sortOrder] ?? 
             --shadow-lg: 0 30px 60px -20px rgba(40, 30, 140, 0.35);
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        html { scroll-behavior: smooth; }
+        html { scroll-behavior: smooth; overflow-y: scroll; } /* always reserve the scrollbar so the page never shifts between pages */
         body { font-family: var(--font-family); background: var(--bg-light); color: var(--text-dark); overflow-x: hidden; display: flex; flex-direction: column; min-height: 100vh; -webkit-font-smoothing: antialiased; }
         ::selection { background: #c7d2fe; }
 
@@ -291,7 +291,8 @@ if ($sortOrder !== 'newest')  $chips[] = ['label' => $sortLabels[$sortOrder] ?? 
         .btn-soft { display: inline-flex; align-items: center; gap: 8px; background: #eceeff; color: var(--primary); text-decoration: none; padding: 0.85rem 2rem; border-radius: 999px; font-weight: 700; font-size: 0.93rem; transition: background 0.2s; }
         .btn-soft:hover { background: #dfe3ff; }
 
-        .site-footer { text-align: center; padding: 1.5rem 1rem 2.5rem; font-size: 0.82rem; color: var(--text-muted); }
+        /* ---------- Footer strip (same as the Home page) ---------- */
+        .footer-strip { background: var(--navy); color: rgba(255,255,255,0.85); text-align: center; padding: 1.5rem; font-size: 0.88rem; font-weight: 500; margin-top: auto; }
 
         /* ---------- Library layout ---------- */
         .library-container { padding: 2.5rem 4rem 3rem; max-width: 1600px; margin: 0 auto; width: 100%; flex: 1; display: flex; flex-direction: column; gap: 1.2rem; }
@@ -349,6 +350,21 @@ if ($sortOrder !== 'newest')  $chips[] = ['label' => $sortLabels[$sortOrder] ?? 
         .back-top { position: fixed; right: 26px; bottom: 26px; width: 48px; height: 48px; border: none; border-radius: 50%; background: linear-gradient(90deg, #1a01b6, #1a01b6); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 26px rgba(91,70,230,0.4); opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity 0.25s, transform 0.25s, visibility 0.25s; z-index: 900; }
         .back-top.show { opacity: 1; visibility: visible; transform: translateY(0); }
         .back-top:hover { transform: translateY(-3px); }
+
+        /* ===== Unsave confirmation modal ===== */
+        .confirm-overlay { position: fixed; inset: 0; background: rgba(13, 10, 74, 0.55); backdrop-filter: blur(4px); z-index: 3000; display: none; align-items: center; justify-content: center; padding: 1rem; }
+        .confirm-overlay.active { display: flex; }
+        .confirm-card { background: #fff; width: 100%; max-width: 420px; border-radius: 22px; box-shadow: var(--shadow-lg); overflow: hidden; animation: popIn 0.25s ease both; }
+        .confirm-body { padding: 2.2rem 2rem 1.6rem; text-align: center; }
+        .confirm-icon { width: 68px; height: 68px; margin: 0 auto 1.2rem; border-radius: 50%; background: #fee2e2; color: var(--danger); display: flex; align-items: center; justify-content: center; }
+        .confirm-body h2 { font-size: 1.25rem; font-weight: 800; color: var(--navy); margin-bottom: 0.5rem; }
+        .confirm-body p { font-size: 0.92rem; color: var(--text-muted); line-height: 1.55; }
+        .confirm-doc { display: block; margin-top: 0.9rem; padding: 0.65rem 1rem; background: #f5f6ff; border: 1px solid var(--border-light); border-radius: 12px; font-weight: 700; font-size: 0.85rem; color: var(--navy); word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .confirm-footer { padding: 1.1rem 2rem 1.5rem; display: flex; justify-content: center; gap: 10px; }
+        .btn-confirm-cancel { background: #fff; color: var(--text-dark); border: 1px solid var(--border-light); padding: 0.75rem 1.5rem; border-radius: 999px; font-weight: 700; font-size: 0.9rem; font-family: inherit; cursor: pointer; transition: background 0.2s; }
+        .btn-confirm-cancel:hover { background: #f1f2ff; }
+        .btn-confirm-yes { background: var(--danger); color: #fff; border: none; padding: 0.75rem 1.5rem; border-radius: 999px; font-weight: 700; font-size: 0.9rem; font-family: inherit; cursor: pointer; box-shadow: 0 8px 18px rgba(239, 68, 68, 0.3); transition: transform 0.15s, background 0.2s; }
+        .btn-confirm-yes:hover { background: #dc2626; transform: translateY(-2px); }
     </style>
 </head>
 <body>
@@ -612,7 +628,29 @@ if ($sortOrder !== 'newest')  $chips[] = ['label' => $sortLabels[$sortOrder] ?? 
     </div>
 
     <div class="toast" id="toast"></div>
-    <div class="site-footer">&copy; <?= date('Y') ?> ScholArchive &middot; ACLC College of Mandaue</div>
+
+    <!-- Unsave Confirmation Modal -->
+    <div class="confirm-overlay" id="unsaveModal" role="dialog" aria-modal="true" aria-labelledby="unsaveTitle">
+        <div class="confirm-card">
+            <div class="confirm-body">
+                <div class="confirm-icon">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                </div>
+                <h2 id="unsaveTitle">Remove from Library?</h2>
+                <p>This document will be removed from your personal library. You can save it again anytime from the repository.</p>
+                <span class="confirm-doc" id="unsaveDocTitle"></span>
+            </div>
+            <div class="confirm-footer">
+                <button type="button" class="btn-confirm-cancel" id="unsaveCancel">Cancel</button>
+                <button type="button" class="btn-confirm-yes" id="unsaveConfirm">Yes, Unsave</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer Strip -->
+    <footer class="footer-strip">
+        © <?= date('Y') ?> ACLC College of Mandaue. All rights reserved.
+    </footer>
 
     <script>
         // ---------- Dropdowns & notifications ----------
@@ -712,18 +750,52 @@ if ($sortOrder !== 'newest')  $chips[] = ['label' => $sortLabels[$sortOrder] ?? 
             });
         })();
 
-        // ---------- Library: confirm + shrink animation on Unsave ----------
-        document.querySelectorAll('.remove-form').forEach(form => {
-            form.addEventListener('submit', function(e) {
-                if (form.dataset.confirmed === '1') return;
-                e.preventDefault();
-                if (!confirm('Remove this document from your library?')) return;
+        // ---------- Library: on-page confirmation + shrink animation on Unsave ----------
+        (function() {
+            const modal = document.getElementById('unsaveModal');
+            const docTitle = document.getElementById('unsaveDocTitle');
+            const btnCancel = document.getElementById('unsaveCancel');
+            const btnConfirm = document.getElementById('unsaveConfirm');
+            let pendingForm = null;
+
+            function openModal(form) {
+                pendingForm = form;
+                const card = form.closest('.doc-card');
+                const t = card ? card.querySelector('.doc-title') : null;
+                docTitle.textContent = t ? (t.getAttribute('title') || t.textContent.trim()) : '';
+                modal.classList.add('active');
+                btnCancel.focus({ preventScroll: true });
+            }
+            function closeModal() {
+                modal.classList.remove('active');
+                pendingForm = null;
+            }
+
+            document.querySelectorAll('.remove-form').forEach(form => {
+                form.addEventListener('submit', function(e) {
+                    if (form.dataset.confirmed === '1') return;
+                    e.preventDefault();
+                    openModal(form);
+                });
+            });
+
+            btnCancel.addEventListener('click', closeModal);
+
+            btnConfirm.addEventListener('click', function() {
+                const form = pendingForm;
+                if (!form) return;
                 form.dataset.confirmed = '1';
                 const card = form.closest('.doc-card');
+                closeModal();
                 if (card) card.classList.add('removing');
                 setTimeout(() => form.submit(), 300);
             });
-        });
+
+            // Escape closes the modal. Clicking the dark area outside does nothing.
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && modal.classList.contains('active')) closeModal();
+            });
+        })();
 
         // ---------- Library: grid / list toggle (remembered) ----------
         (function() {

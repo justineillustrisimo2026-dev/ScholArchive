@@ -1,70 +1,337 @@
 <?php
 // forgot_password.php
+// Password reset with an email OTP:  1) enter email  ->  2) enter code  ->  3) set new password
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/mailer.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 $pdo = get_db();
 
+/* ---------- OTP settings ---------- */
+const PR_OTP_TTL = 600;           // a code is valid for 10 minutes
+const PR_RESET_WINDOW = 600;      // after the code is verified, 10 minutes to choose a new password
+const PR_MAX_ATTEMPTS = 5;        // wrong guesses allowed per code
+const PR_RESEND_COOLDOWN = 60;    // seconds between codes
+const PR_MAX_RESENDS = 3;         // resends allowed per request
+
+function pr_generate_otp()
+{
+    return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+}
+
+function pr_mask_email($email)
+{
+    $parts = explode('@', $email, 2);
+    return substr($parts[0], 0, 2) . '***@' . ($parts[1] ?? '');
+}
+
+// The reset request that belongs to THIS browser session (never anyone else's).
+function pr_load($pdo)
+{
+    if (empty($_SESSION['pr_id'])) {
+        return null;
+    }
+    $stmt = $pdo->prepare("SELECT * FROM password_reset_otps WHERE id = ? LIMIT 1");
+    $stmt->execute([$_SESSION['pr_id']]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$row) {
+        unset($_SESSION['pr_id']);
+        return null;
+    }
+    return $row;
+}
+
+function pr_clear($pdo)
+{
+    if (!empty($_SESSION['pr_id'])) {
+        $pdo->prepare("DELETE FROM password_reset_otps WHERE id = ?")->execute([$_SESSION['pr_id']]);
+    }
+    unset($_SESSION['pr_id']);
+}
+
+function pr_find_user($pdo, $email)
+{
+    $stmt = $pdo->prepare("SELECT id, first_name FROM users WHERE email = ? AND status = 'active' LIMIT 1");
+    $stmt->execute([$email]);
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+}
+
 $error = '';
-$success = '';
+$notice = $_SESSION['pr_notice'] ?? '';
+unset($_SESSION['pr_notice']);
+$emailValue = '';
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+// "Use a different email" link
+if (isset($_GET['restart'])) {
+    pr_clear($pdo);
+    header('Location: forgot_password.php');
+    exit();
+}
+
+$row = pr_load($pdo);
+$action = ($_SERVER['REQUEST_METHOD'] === 'POST') ? ($_POST['action'] ?? 'request') : '';
+
+/* =====================================================
+   STEP 1: email the code
+   The page answers the same way whether or not the email
+   exists, so nobody can use it to discover registered emails.
+   ===================================================== */
+if ($action === 'request') {
+
     $email = trim($_POST['email'] ?? '');
+    $emailValue = $email;
 
-    if (empty($email)) {
-        $error = "Please enter your registered email address.";
+    if ($email === '') {
+        $error = 'Please enter your registered email address.';
+
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = "Please provide a valid email format.";
+        $error = 'Please provide a valid email format.';
+
     } else {
-        // 1. Check if the user exists and is active
-        $stmt = $pdo->prepare("SELECT id, first_name FROM users WHERE email = ? AND status = 'active' LIMIT 1");
-        $stmt->execute([$email]);
-        $user = $stmt->fetch();
+        try {
+            $now = time();
 
-        if ($user) {
-            // Generate a secure, random 64-character token
-            $token = bin2hex(random_bytes(32));
-            
-            // Save the token using MySQL's native time to prevent timezone mismatches
-            $insertStmt = $pdo->prepare("INSERT INTO password_resets (email, token, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 1 HOUR))");
-            $insertStmt->execute([$email, $token]);
+            // Housekeeping: remove stale rows.
+            $pdo->prepare("DELETE FROM password_reset_otps WHERE expires_at < ?")->execute([$now - 86400]);
 
-            // Construct the reset link 
-            $resetLink = "http://localhost/scholarchive1/reset_password.php?token=" . $token;
-
-            // ---------------------------------------------------------
-            // XAMPP LOCALHOST BYPASS
-            // ---------------------------------------------------------
-            if ($_SERVER['HTTP_HOST'] === 'localhost' || $_SERVER['HTTP_HOST'] === '127.0.0.1') {
-                // Instantly print the link on the screen for local testing
-                $success = "<strong>Developer Mode Active:</strong> Email bypassed on XAMPP.<br><br><a href='" . $resetLink . "' style='color: var(--primary); text-decoration: underline; font-weight: bold; display: inline-block; margin-top: 8px;'>&rarr; Click Here to Test Reset Link</a>";
-            } else {
-                // Email Content for Live Production
-                $subject = "Password Reset Request - ScholArchive";
-                $message = "Hello " . $user['first_name'] . ",\n\n";
-                $message .= "We received a request to reset your ScholArchive password. \n";
-                $message .= "Click the link below to securely create a new password:\n\n";
-                $message .= $resetLink . "\n\n";
-                $message .= "For your security, this link will expire in exactly 1 hour. \n";
-                $message .= "If you did not request this change, please ignore this email.\n\n";
-                $message .= "Regards,\nThe ScholArchive Admin Team";
-                
-                $headers = "From: noreply@scholarchive.edu\r\n";
-                $headers .= "Reply-To: support@scholarchive.edu\r\n";
-                $headers .= "X-Mailer: PHP/" . phpversion();
-
-                @mail($email, $subject, $message, $headers);
-                $success = "If an account matches that email, a password reset link has been sent to your inbox.";
+            if ($row && $row['email'] === $email && !$row['verified'] && $now - (int) $row['last_sent_at'] < PR_RESEND_COOLDOWN) {
+                // Same person pressing the button again: keep their existing code.
+                $_SESSION['pr_notice'] = 'If that email is registered, we sent a 6-digit code to ' . pr_mask_email($email) . '.';
+                header('Location: forgot_password.php');
+                exit();
             }
 
-        } else {
-            // Universal success message to prevent email enumeration hacking
-            if ($_SERVER['HTTP_HOST'] === 'localhost' || $_SERVER['HTTP_HOST'] === '127.0.0.1') {
-                $error = "Developer Note: That email does not exist in the users table.";
+            // Anyone else's request for this email that is still cooling down.
+            $recent = $pdo->prepare("SELECT id FROM password_reset_otps WHERE email = ? AND last_sent_at > ? LIMIT 1");
+            $recent->execute([$email, $now - PR_RESEND_COOLDOWN]);
+
+            if ($recent->fetch()) {
+                $error = 'Please wait a minute before requesting another code.';
+
             } else {
-                $success = "If an account matches that email, a password reset link has been sent to your inbox.";
+                pr_clear($pdo);
+                $row = null;
+
+                $user = pr_find_user($pdo, $email);
+                $otp = pr_generate_otp();
+
+                // For an unknown email we still store a row (with a code nobody receives),
+                // so the screens, timing and lockouts look identical.
+                $hash = password_hash($user ? $otp : bin2hex(random_bytes(8)), PASSWORD_DEFAULT);
+
+                $pdo->prepare("DELETE FROM password_reset_otps WHERE email = ?")->execute([$email]);
+                $pdo->prepare("
+                    INSERT INTO password_reset_otps
+                        (email, otp_hash, attempts, resend_count, verified, last_sent_at, expires_at, created_at)
+                    VALUES (?, ?, 0, 0, 0, ?, ?, ?)
+                ")->execute([$email, $hash, $now, $now + PR_OTP_TTL, $now]);
+                $newId = (int) $pdo->lastInsertId();
+
+                if ($user && !send_otp_email($email, $user['first_name'], $otp, 'reset')) {
+                    $pdo->prepare("DELETE FROM password_reset_otps WHERE id = ?")->execute([$newId]);
+                    throw new Exception('We could not send the email right now. Please try again in a moment.');
+                }
+
+                $_SESSION['pr_id'] = $newId;
+                $_SESSION['pr_notice'] = 'If that email is registered, we sent a 6-digit code to ' . pr_mask_email($email) . '.';
+                header('Location: forgot_password.php');
+                exit();
+            }
+
+        } catch (PDOException $e) {
+            error_log($e->getMessage());
+            $error = 'A database error occurred. Please try again.';
+
+        } catch (Exception $e) {
+            $error = $e->getMessage();
+        }
+    }
+}
+
+/* =====================================================
+   STEP 2: check the code
+   ===================================================== */
+elseif ($action === 'verify') {
+
+    if (!$row) {
+        $error = 'Your reset session has expired. Please start again.';
+
+    } elseif ((int) $row['verified'] === 1) {
+        // Already verified: nothing to check, the page will show step 3.
+
+    } elseif (time() > (int) $row['expires_at']) {
+        $error = 'This code has expired. Please request a new one.';
+
+    } elseif ((int) $row['attempts'] >= PR_MAX_ATTEMPTS) {
+        $error = 'Too many incorrect attempts. Please request a new code.';
+
+    } else {
+        $code = preg_replace('/\D/', '', $_POST['otp'] ?? '');
+
+        if (strlen($code) !== 6 || !password_verify($code, $row['otp_hash'])) {
+
+            $pdo->prepare("UPDATE password_reset_otps SET attempts = attempts + 1 WHERE id = ?")
+                ->execute([$row['id']]);
+
+            $left = PR_MAX_ATTEMPTS - ((int) $row['attempts'] + 1);
+            $error = $left > 0
+                ? "Incorrect code. You have {$left} attempt" . ($left === 1 ? '' : 's') . ' left.'
+                : 'Too many incorrect attempts. Please request a new code.';
+
+        } else {
+            // Correct code: unlock step 3 for this browser session only.
+            $now = time();
+            $pdo->prepare("UPDATE password_reset_otps SET verified = 1, expires_at = ? WHERE id = ?")
+                ->execute([$now + PR_RESET_WINDOW, $row['id']]);
+
+            $_SESSION['pr_notice'] = 'Code verified. Please create your new password.';
+            header('Location: forgot_password.php');
+            exit();
+        }
+    }
+}
+
+/* =====================================================
+   RESEND: send a fresh code
+   ===================================================== */
+elseif ($action === 'resend') {
+
+    if (!$row || (int) $row['verified'] === 1) {
+        $error = 'Your reset session has expired. Please start again.';
+
+    } elseif ((int) $row['resend_count'] >= PR_MAX_RESENDS) {
+        $error = 'You have reached the maximum number of resends. Please start again with "Use a different email".';
+
+    } else {
+        $wait = (int) $row['last_sent_at'] + PR_RESEND_COOLDOWN - time();
+
+        if ($wait > 0) {
+            $error = "Please wait {$wait} second" . ($wait === 1 ? '' : 's') . ' before requesting another code.';
+
+        } else {
+            $user = pr_find_user($pdo, $row['email']);
+            $otp = pr_generate_otp();
+            $now = time();
+
+            if ($user && !send_otp_email($row['email'], $user['first_name'], $otp, 'reset')) {
+                $error = 'We could not send the email right now. Please try again in a moment.';
+
+            } else {
+                $hash = password_hash($user ? $otp : bin2hex(random_bytes(8)), PASSWORD_DEFAULT);
+
+                $pdo->prepare("
+                    UPDATE password_reset_otps
+                    SET otp_hash = ?, attempts = 0, resend_count = resend_count + 1,
+                        last_sent_at = ?, expires_at = ?
+                    WHERE id = ?
+                ")->execute([$hash, $now, $now + PR_OTP_TTL, $row['id']]);
+
+                $_SESSION['pr_notice'] = 'If that email is registered, a new code has been sent to ' . pr_mask_email($row['email']) . '.';
+                header('Location: forgot_password.php');
+                exit();
             }
         }
     }
+}
+
+/* =====================================================
+   STEP 3: save the new password
+   ===================================================== */
+elseif ($action === 'reset') {
+
+    if (!$row) {
+        $error = 'Your reset session has expired. Please start again.';
+
+    } elseif ((int) $row['verified'] !== 1) {
+        // The code has not been verified yet: refuse, but keep the pending request.
+        $error = 'Please verify the code we emailed you first.';
+
+    } elseif (time() > (int) $row['expires_at']) {
+        $error = 'Your reset session has expired. Please start again.';
+        pr_clear($pdo);
+        $row = null;
+
+    } else {
+        $password = $_POST['password'] ?? '';
+        $confirmPassword = $_POST['confirmPassword'] ?? '';
+        $passwordPattern = '/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/';
+
+        if ($password === '' || $confirmPassword === '') {
+            $error = 'Please fill in both password fields.';
+
+        } elseif (!preg_match($passwordPattern, $password)) {
+            $error = 'Password must contain at least 8 characters, one uppercase letter, one lowercase letter, one number, and one special character.';
+
+        } elseif ($password !== $confirmPassword) {
+            $error = 'Passwords do not match.';
+
+        } else {
+            try {
+                $user = pr_find_user($pdo, $row['email']);
+
+                if (!$user) {
+                    throw new Exception('This account can no longer be reset. Please contact the administrator.');
+                }
+
+                $pdo->prepare("UPDATE users SET password = ? WHERE id = ?")
+                    ->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
+
+                // The code is single-use: remove every reset row for this email.
+                $pdo->prepare("DELETE FROM password_reset_otps WHERE email = ?")->execute([$row['email']]);
+                unset($_SESSION['pr_id']);
+
+                if (function_exists('flash_set')) {
+                    flash_set('success', 'Your password has been updated. You can now sign in.');
+                }
+                header('Location: index.php');
+                exit();
+
+            } catch (PDOException $e) {
+                error_log($e->getMessage());
+                $error = 'A database error occurred. Please try again.';
+
+            } catch (Exception $e) {
+                $error = $e->getMessage();
+                pr_clear($pdo);
+                $row = null;
+            }
+        }
+    }
+}
+
+// Decide which screen to show.
+$row = pr_load($pdo);
+$step = 'email';
+
+if ($row) {
+    if ((int) $row['verified'] === 1) {
+        if (time() > (int) $row['expires_at']) {
+            pr_clear($pdo);
+            $row = null;
+            if ($error === '') {
+                $error = 'Your reset session has expired. Please start again.';
+            }
+        } else {
+            $step = 'reset';
+        }
+    } else {
+        $step = 'code';
+    }
+}
+
+$maskedEmail = '';
+$resendWait = 0;
+$resendsLeft = 0;
+
+if ($row && $step === 'code') {
+    $maskedEmail = pr_mask_email($row['email']);
+    $resendWait = max(0, (int) $row['last_sent_at'] + PR_RESEND_COOLDOWN - time());
+    $resendsLeft = PR_MAX_RESENDS - (int) $row['resend_count'];
 }
 ?>
 <!DOCTYPE html>
@@ -101,21 +368,21 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             position: relative;
             min-height: 100vh;
             overflow: hidden;
-            background: var(--lavender);
+            background: linear-gradient(160deg, #2208c4 0%, #0f1fb4 50%, #06168f 100%);
         }
-        .stripe {
-            position: absolute;
-            inset: 0;
-            background: var(--deep);
-            clip-path: url(#arcStripe);
-            z-index: 0;
+        /* thin light bar across the very top */
+        .page::before {
+            content: "";
+            position: absolute; top: 0; left: 0; right: 0; height: 4px; z-index: 4;
+            background: linear-gradient(90deg, #a5b4fc, #c7d2fe 60%, #818cf8);
         }
+        .stripe { display: none; }
         .hero {
             position: absolute;
             inset: 0;
             clip-path: url(#arc);
             background:
-                linear-gradient(100deg, rgba(30, 24, 112, 0.93) 0%, rgba(44, 38, 124, 0.86) 55%, rgba(64, 56, 146, 0.78) 100%),
+                linear-gradient(100deg, rgba(48, 34, 168, 0.80) 0%, rgba(46, 34, 160, 0.74) 55%, rgba(42, 32, 150, 0.70) 100%),
                 url('assets/backgroundpic.png') center / cover no-repeat;
             z-index: 1;
         }
@@ -126,7 +393,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             background-size: 22px 22px;
         }
         .dots-tl { top: 24px; left: 24px; width: 210px; height: 170px; color: rgba(255, 255, 255, 0.28); z-index: 2; }
-        .dots-br { bottom: 24px; right: 24px; width: 260px; height: 190px; color: rgba(99, 102, 241, 0.22); z-index: 1; }
+        .dots-br { bottom: 24px; right: 24px; width: 260px; height: 190px; color: rgba(165, 180, 252, 0.35); z-index: 1; }
 
         /* ---------- Layout grid ---------- */
         .stage {
@@ -199,7 +466,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
         @media (max-width: 960px) {
             .hero { clip-path: none; }
-            .stripe, .dots-br { display: none; }
+            .dots-br { display: none; }
             .stage { grid-template-columns: 1fr; max-width: 560px; margin: 0 auto; padding: 2.5rem 1.25rem; gap: 2.5rem; }
             .left-text { text-align: center; }
             .top-brand { justify-content: center; text-align: left; }
@@ -208,13 +475,29 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             .features { text-align: left; margin: 0 auto; }
             .auth-card { padding: 2rem 1.5rem; }
         }
+
+        /* ---------- OTP / password reset steps ---------- */
+        .input.otp-input { height: 62px; padding: 0 0 0 .7rem; text-align: center; font-size: 1.8rem; font-weight: 800; letter-spacing: .7rem; font-variant-numeric: tabular-nums; }
+        .hint { text-align: center; font-size: 0.78rem; color: var(--text-muted); margin: -0.4rem 0 1.3rem; }
+        .otp-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 1.2rem; }
+        .otp-actions a { color: var(--text-muted); font-size: 0.85rem; font-weight: 600; text-decoration: none; }
+        .otp-actions a:hover { color: var(--primary); text-decoration: underline; }
+        .link-btn { background: none; border: none; padding: 0; font-family: inherit; font-size: 0.85rem; font-weight: 700; color: var(--vivid); cursor: pointer; }
+        .link-btn:hover:not(:disabled) { text-decoration: underline; }
+        .link-btn:disabled { color: #a6aec4; cursor: not-allowed; }
+        .reqs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0.8rem 0.9rem; margin: -0.4rem 0 1.4rem; background: #f6f7fd; border: 1px solid var(--border); border-radius: 10px; }
+        .req-item { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--text-muted); }
+        .req-item::before { content: "\2022"; color: #cbd5e1; font-weight: 800; }
+        .req-item.met { color: #10b981; font-weight: 600; }
+        .req-item.met::before { content: "\2713"; color: #10b981; }
+        .btn:disabled { opacity: 0.7; cursor: wait; transform: none; }
     </style>
 </head>
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <defs>
-        <clipPath id="arc" clipPathUnits="objectBoundingBox"><path d="M0,0 H0.763 C0.72,0.45 0.68,0.75 0.48,1 H0 Z"/></clipPath>
+        <clipPath id="arc" clipPathUnits="objectBoundingBox"><path d="M0,0 H0.67 C0.665,0.38 0.6,0.78 0.46,1 H0 Z"/></clipPath>
         <clipPath id="arcStripe" clipPathUnits="objectBoundingBox"><path d="M0,0 H0.79 C0.745,0.45 0.705,0.76 0.505,1 H0 Z"/></clipPath>
     </defs>
 </svg>
@@ -257,10 +540,25 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
             <div class="card-header">
                 <div class="lock-icon-wrap">
-                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <?php if ($step === 'code'): ?>
+                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    <?php elseif ($step === 'reset'): ?>
+                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                    <?php else: ?>
+                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <?php endif; ?>
                 </div>
-                <h3>Forgot <span class="grad">Password?</span></h3>
-                <p>Enter your registered email address and we'll send you instructions to reset your password.</p>
+
+                <?php if ($step === 'code'): ?>
+                    <h3>Check Your <span class="grad">Email</span></h3>
+                    <p>Enter the 6-digit code we sent to <strong><?= e($maskedEmail) ?></strong>. It expires in <?= (int) (PR_OTP_TTL / 60) ?> minutes.</p>
+                <?php elseif ($step === 'reset'): ?>
+                    <h3>New <span class="grad">Password</span></h3>
+                    <p>Your email is verified. Choose a strong new password for your account.</p>
+                <?php else: ?>
+                    <h3>Forgot <span class="grad">Password?</span></h3>
+                    <p>Enter your registered email address and we'll send you a 6-digit verification code.</p>
+                <?php endif; ?>
             </div>
 
             <?php if (!empty($error)): ?>
@@ -270,26 +568,92 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 </div>
             <?php endif; ?>
 
-            <?php if (!empty($success)): ?>
+            <?php if (!empty($notice)): ?>
                 <div class="alert alert-success" role="status">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                    <div><?= $success ?></div> <!-- Not escaped so the HTML link renders properly -->
+                    <div><?= e($notice) ?></div>
                 </div>
-            <?php else: ?>
+            <?php endif; ?>
+
+            <?php if ($step === 'email'): ?>
+
+                <!-- STEP 1: EMAIL -->
                 <form method="POST" action="">
+                    <input type="hidden" name="action" value="request">
                     <div class="field">
                         <label for="email">Email Address</label>
                         <div class="input-wrap">
                             <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-                            <input type="email" class="input" name="email" id="email" placeholder="e.g. user@scholarchive.edu" required autofocus>
+                            <input type="email" class="input" name="email" id="email" placeholder="e.g. user@scholarchive.edu" value="<?= e($emailValue) ?>" required autofocus>
                         </div>
                     </div>
 
-                    <button type="submit" class="btn">
+                    <button type="submit" class="btn" id="requestBtn">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                        Generate Reset Link
+                        Send Verification Code
                     </button>
                 </form>
+
+            <?php elseif ($step === 'code'): ?>
+
+                <!-- STEP 2: CODE -->
+                <form method="POST" action="" id="verifyForm" autocomplete="off">
+                    <input type="hidden" name="action" value="verify">
+                    <div class="field">
+                        <label for="otp">Verification Code</label>
+                        <input type="text" class="input otp-input" name="otp" id="otp" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;" autocomplete="one-time-code" autofocus required>
+                    </div>
+                    <p class="hint">Didn't receive it? Check your spam or junk folder.</p>
+
+                    <button type="submit" class="btn" id="verifyBtn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        Verify Code
+                    </button>
+                </form>
+
+                <div class="otp-actions">
+                    <form method="POST" action="" style="margin:0;">
+                        <input type="hidden" name="action" value="resend">
+                        <button type="submit" class="link-btn" id="resendBtn" data-wait="<?= (int) $resendWait ?>" <?= $resendsLeft <= 0 ? 'disabled' : '' ?>>Resend code</button>
+                    </form>
+                    <a href="forgot_password.php?restart=1">Use a different email</a>
+                </div>
+
+            <?php else: ?>
+
+                <!-- STEP 3: NEW PASSWORD -->
+                <form method="POST" action="" id="resetForm">
+                    <input type="hidden" name="action" value="reset">
+
+                    <div class="field">
+                        <label for="password">New Password</label>
+                        <div class="input-wrap">
+                            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                            <input type="password" class="input" name="password" id="password" placeholder="Create a new password" required autofocus>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label for="confirmPassword">Confirm New Password</label>
+                        <div class="input-wrap">
+                            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                            <input type="password" class="input" name="confirmPassword" id="confirmPassword" placeholder="Re-enter your new password" required>
+                        </div>
+                    </div>
+
+                    <div class="reqs">
+                        <div class="req-item" id="req-length">8+ characters</div>
+                        <div class="req-item" id="req-upper">1 uppercase</div>
+                        <div class="req-item" id="req-lower">1 lowercase</div>
+                        <div class="req-item" id="req-num-spec">1 number &amp; symbol</div>
+                    </div>
+
+                    <button type="submit" class="btn" id="resetBtn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        Update Password
+                    </button>
+                </form>
+
             <?php endif; ?>
 
             <div class="divider">OR</div>
@@ -304,6 +668,77 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+
+    // Step 2: digits only, lock the button while submitting.
+    const otp = document.getElementById('otp');
+    if (otp) {
+        otp.addEventListener('input', function () {
+            this.value = this.value.replace(/\D/g, '').substring(0, 6);
+        });
+        document.getElementById('verifyForm').addEventListener('submit', function () {
+            const b = document.getElementById('verifyBtn');
+            b.disabled = true;
+            b.textContent = 'Verifying...';
+        });
+    }
+
+    // Step 2: resend cooldown timer.
+    const resendBtn = document.getElementById('resendBtn');
+    if (resendBtn && !resendBtn.disabled) {
+        let wait = parseInt(resendBtn.dataset.wait, 10) || 0;
+        if (wait > 0) {
+            resendBtn.disabled = true;
+            resendBtn.textContent = 'Resend code in ' + wait + 's';
+            const timer = setInterval(function () {
+                wait--;
+                if (wait <= 0) {
+                    clearInterval(timer);
+                    resendBtn.disabled = false;
+                    resendBtn.textContent = 'Resend code';
+                } else {
+                    resendBtn.textContent = 'Resend code in ' + wait + 's';
+                }
+            }, 1000);
+        }
+    }
+
+    // Step 3: live password requirements.
+    const pw = document.getElementById('password');
+    if (pw) {
+        const r = {
+            length: document.getElementById('req-length'),
+            upper: document.getElementById('req-upper'),
+            lower: document.getElementById('req-lower'),
+            numSym: document.getElementById('req-num-spec')
+        };
+        pw.addEventListener('input', function () {
+            const v = this.value;
+            r.length.classList.toggle('met', v.length >= 8);
+            r.upper.classList.toggle('met', /[A-Z]/.test(v));
+            r.lower.classList.toggle('met', /[a-z]/.test(v));
+            r.numSym.classList.toggle('met', /\d/.test(v) && /[\W_]/.test(v));
+        });
+        document.getElementById('resetForm').addEventListener('submit', function () {
+            const b = document.getElementById('resetBtn');
+            b.disabled = true;
+            b.textContent = 'Updating...';
+        });
+    }
+
+    // Step 1: lock the button while submitting.
+    const reqForm = document.getElementById('requestBtn');
+    if (reqForm) {
+        reqForm.form.addEventListener('submit', function () {
+            reqForm.disabled = true;
+            reqForm.textContent = 'Sending...';
+        });
+    }
+
+})();
+</script>
 
 </body>
 </html>
